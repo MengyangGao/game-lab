@@ -9,7 +9,7 @@ const symbols = ['●', '◆', '▲', '■', '✦'];
 const colorNames = ['蓝色', '红色', '黄色', '绿色', '粉色'];
 
 function tiles(level, inner) {
-  return indices(level.n * level.n).map(inner).join('');
+  return indices(level.n * (level.rows ?? level.n)).map(inner).join('');
 }
 
 function opticalDevice(level, i, state, mirrorIndex, prefix) {
@@ -29,7 +29,7 @@ function opticalDevice(level, i, state, mirrorIndex, prefix) {
   </g>`;
 }
 
-function optical(level, state, preview, hint) {
+function optical(level, state, preview, hint, selected) {
   const {path, lit, won} = mirror.trace(level, state);
   const prefix = 'optical';
   const unit = isoUnit(level.n);
@@ -76,8 +76,12 @@ function optical(level, state, preview, hint) {
   const scene = `${floorTiles(level.n, prefix)}${trackMarks}<g class="beam fired"><polyline class="beam-halo" points="${points}"/><polyline class="beam-core" pathLength="1" points="${points}"/></g>${walls}${sensors}${target}${emitter}${mirrors}`;
   const buttons = preview ? '' : positions.flatMap((i, index) => {
     const point = isoPoint(level.n, i);
-    return [-1, 1].map(direction => `<button type="button" class="scene-hit rotate-hit ${direction < 0 ? 'rotate-left' : 'rotate-right'} ${hint?.type === 'rotate' && hint.i === index && hint.direction === direction ? 'marked' : ''}" style="left:${(point.x + direction * 29) / 8}%;top:${(point.y + 12) / 5.2}%" data-cell="${i}" data-rotate="${index}" data-direction="${direction}" aria-label="${direction < 0 ? '逆时针' : '顺时针'}旋转第 ${index + 1} 个承接器">${direction < 0 ? '↶' : '↷'}</button>`);
-  }).join('') + (level.tracks ?? []).map((track, index) => {
+    const open = selected === index || hint?.i === index;
+    const body = `<button type="button" class="scene-hit optical-hit ${open ? 'selected' : ''}" style="${position(point)}" data-cell="${i}" data-mirror="${index}" aria-pressed="${selected === index}" aria-label="选择第 ${index + 1} 个承接器"></button>`;
+    if (!open) return [body];
+    return [body, ...[-1, 1].map(direction => `<button type="button" class="scene-hit rotate-hit ${direction < 0 ? 'rotate-left' : 'rotate-right'} ${hint?.type === 'rotate' && hint.i === index && hint.direction === direction ? 'marked' : ''}" style="left:${(point.x + direction * 29) / 8}%;top:${(point.y + 12) / 5.2}%" data-cell="${i}" data-rotate="${index}" data-direction="${direction}" aria-label="${direction < 0 ? '逆时针' : '顺时针'}旋转第 ${index + 1} 个承接器">${direction < 0 ? '↶' : '↷'}</button>`)];
+  }).join('') + (level.tracks ?? []).filter(track => selected === track.mirror || hint?.i === track.mirror).map((track) => {
+    const index = level.tracks.indexOf(track);
     const i = positions[track.mirror];
     const point = isoPoint(level.n, i);
     return `<button type="button" class="scene-hit shift-hit ${hint?.type === 'shift' && hint.i === index ? 'marked' : ''}" style="left:${point.x / 8}%;top:${(point.y + 38) / 5.2}%" data-shift="${index}" aria-label="移动第 ${track.mirror + 1} 个承接器">⇄</button>`;
@@ -86,16 +90,17 @@ function optical(level, state, preview, hint) {
 }
 
 function pigment(level, state, preview, hint, selected) {
-  const region = Number.isInteger(hint?.i) ? flood.regionAt(level, state, hint.i) : 0;
+  const region = Number.isInteger(hint?.i) ? flood.regionAt(level, state, hint.i) : new Set();
   const marks = tiles(level, i => {
     const color = Number(state[i]);
     const name = `第 ${Math.floor(i / level.n) + 1} 行第 ${i % level.n + 1} 列，${colorNames[color]}，点击染色`;
-    const highlighted = Boolean(region & bit(i));
+    const highlighted = region.has(i);
+    if (state[i] === 'x') return '<span class="cell pigment-blocked" aria-hidden="true"></span>';
     return `<button type="button" class="cell pigment-color c${color} ${highlighted ? 'filled marked' : ''}" data-cell="${i}" aria-label="${name}"><span>${symbols[color]}</span></button>`;
   });
   const palette = indices(level.colors).map(color =>
     `<button type="button" class="swatch c${color} ${hint?.color === color ? 'marked' : ''}" data-color="${color}" aria-label="选择${colorNames[color]}颜料" aria-pressed="${selected === color}"><i></i><span>${symbols[color]}</span><small>${colorNames[color]}</small></button>`).join('');
-  return `<div class="pigment-shell"><div class="board pigment" style="--n:${level.n}">${marks}<i class="frame-corner tl"></i><i class="frame-corner tr"></i><i class="frame-corner bl"></i><i class="frame-corner br"></i></div>${preview ? '' : `<div class="paint-tools"><span class="paint-instruction">选择颜料</span><div class="palette" aria-label="颜料列表">${palette}</div><div class="paint-target">目标色彩 <span class="paint-chip c${level.target}">${colorNames[level.target]}</span></div></div>`}</div>`;
+  return `<div class="pigment-shell"><div class="board pigment" style="--n:${level.n};--rows:${level.rows ?? level.n};--ratio:${level.n / (level.rows ?? level.n)}">${marks}<i class="frame-corner tl"></i><i class="frame-corner tr"></i><i class="frame-corner bl"></i><i class="frame-corner br"></i></div>${preview ? '' : `<div class="paint-tools"><span class="paint-instruction">选择颜料</span><div class="palette" aria-label="颜料列表">${palette}</div><div class="paint-target">目标色彩 <span class="paint-chip c${level.target}">${colorNames[level.target]}</span></div></div>`}</div>`;
 }
 
 function switches(level, state, preview, hint) {

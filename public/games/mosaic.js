@@ -13,6 +13,7 @@ export function actions(level, state) {
 
 export function reduce(level, state, action) {
   const {type, tile} = action ?? {};
+  if (type === 'collect') return state.map((value, index) => Math.floor(value / 4) < size(level) ? (size(level) + index) * 4 + value % 4 : value);
   if (!Number.isInteger(tile) || tile < 0 || tile >= size(level)) return state;
   const result = state.slice();
   if (type === 'turn') {

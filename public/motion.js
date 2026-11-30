@@ -145,7 +145,7 @@ export function playMotion(root, level, before, after, action) {
   }
 }
 
-export function connectGestures(root, {place, move, rotate}) {
+export function connectGestures(root, {place, move}) {
   let gesture;
   let blockClickUntil = 0;
 
@@ -159,10 +159,9 @@ export function connectGestures(root, {place, move, rotate}) {
   root.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
     const piece = event.target.closest('[data-piece]');
-    const model = event.target.closest('.workbench .voxel-stage');
-    const board = piece?.closest('.jigsaw-shell') ?? piece?.closest('.picture') ?? event.target.closest('.workbench .walk-board, .workbench .scapegoat-board') ?? model;
+    const board = piece?.closest('.jigsaw-shell') ?? piece?.closest('.picture') ?? event.target.closest('.workbench .walk-board, .workbench .scapegoat-board');
     if (!board) return;
-    gesture = {id: event.pointerId, x: event.clientX, y: event.clientY, board, piece, model};
+    gesture = {id: event.pointerId, x: event.clientX, y: event.clientY, board, piece};
   });
 
   root.addEventListener('pointermove', event => {
@@ -188,7 +187,7 @@ export function connectGestures(root, {place, move, rotate}) {
 
   globalThis.addEventListener?.('pointerup', event => {
     if (!gesture || event.pointerId !== gesture.id) return;
-    const {piece, ghost, board, x, y, model} = gesture;
+    const {piece, ghost, board, x, y} = gesture;
     finish();
     const target = document.elementFromPoint(event.clientX, event.clientY);
     if (piece) {
@@ -202,13 +201,6 @@ export function connectGestures(root, {place, move, rotate}) {
     }
     const dx = event.clientX - x;
     const dy = event.clientY - y;
-    if (model) {
-      if (Math.abs(dx) > 30) {
-        blockClickUntil = Date.now() + 100;
-        rotate?.(dx > 0 ? 1 : -1);
-      }
-      return;
-    }
     if (Math.hypot(dx, dy) > 27) {
       move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
     } else {

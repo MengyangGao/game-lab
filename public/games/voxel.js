@@ -71,8 +71,15 @@ function candidate(rand, difficulty) {
 }
 
 export const generate = (seed, difficulty) => choose(seed, difficulty, [[1,2], [3,4], [5,6]], candidate, solve);
-export const levels = () => campaign({generate}, [
-  [0, 7, '一枚方块'], [0, 91, '正侧之间'], [0, 291, '缺角'],
-  [1, 8, '隐于投影'], [1, 92, '向上搭建'], [1, 292, '两侧交汇'],
-  [2, 9, '层叠结构'], [2, 93, '转折剪影'], [2, 294, '光之雕塑']
-]);
+export const levels = () => {
+  const result = campaign({generate}, [
+    [0, 7, '一枚方块'], [0, 91, '正侧之间'], [0, 291, '缺角'],
+    [1, 8, '隐于投影'], [1, 92, '向上搭建'], [1, 292, '两侧交汇'],
+    [2, 9, '层叠结构'], [2, 93, '转折剪影'], [2, 294, '光之雕塑']
+  ]);
+  const target = 95;
+  result[0].initial = 23;
+  result[0].targets = projection(result[0], target);
+  result[0].par = solve(result[0], result[0].initial).length;
+  return result;
+};

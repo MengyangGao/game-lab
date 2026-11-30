@@ -48,7 +48,7 @@ function walkBoard(level, state, preview, hint, hasEcho) {
   const buttons = (hasEcho ? echo.actions() : playable).map(({direction}) =>
     `<button type="button" class="quiet move-button ${hint?.direction === direction ? 'marked' : ''}" data-move="${direction}" aria-label="${directionNames[direction]}" ${state.failed ? 'disabled' : ''}><span>${arrows[direction]}</span><small>${direction === 'wait' ? '等待' : ''}</small></button>`).join('');
   const interaction = !hasEcho && crateEngine.actions(level, state).some(action => action.type === 'interact')
-    ? '<button type="button" class="quiet interact-button" data-interact aria-label="与希莉儿交互">交互</button>' : '';
+    ? '<button type="button" class="quiet interact-button" data-interact aria-label="解救希莉儿">解救</button>' : '';
   const recording = state.queue?.length < level.delay;
   const timeline = hasEcho ? `<div class="timeline"><div class="timeline-label"><span>${recording ? '黑暗记录' : state.cursor < level.delay ? '黑暗复现' : '黑暗停驻'}</span><strong>${recording ? level.delay - state.queue.length : Math.max(level.delay - state.cursor, 0)}</strong></div><ol>${indices(level.delay).map(i =>
     `<li class="${!recording && state.cursor === i ? 'current' : ''} ${!recording && state.cursor > i ? 'played' : ''}" aria-label="${directionNames[state.queue[i]] ?? '待记录'}">${arrows[state.queue[i]] ?? '·'}</li>`).join('')}</ol></div>` : '';
@@ -59,17 +59,17 @@ function walkBoard(level, state, preview, hint, hasEcho) {
 function scapegoatBoard(level, state, preview, hint) {
   const prefix = 'omen';
   const recording = state.queue.length < level.delay;
-  const opened = echo.opened(level, state);
-  const cells = indices(level.n ** 2).map(i => {
-    const gate = level.gates?.includes(i);
-    const gap = level.walls.includes(i) || (gate && !opened);
-    const classes = `scapegoat-cell ${gap ? 'gap' : 'platform'} ${gate ? 'gate' : ''} ${i === level.plate ? `plate ${opened ? 'active' : ''}` : ''} ${i === level.exit ? 'exit' : ''}`;
+  const cells = indices(level.n * (level.rows ?? level.n)).map(i => {
+    const panel = level.panels?.find(panel => panel.cells.includes(i));
+    const button = level.buttons?.find(button => button.i === i);
+    const active = echo.supported(level, state, i);
+    const classes = `scapegoat-cell ${active ? 'platform' : 'gap'} ${level.solids?.includes(i) ? 'solid' : ''} ${level.ladders?.includes(i) ? 'ladder' : ''} ${level.thorns?.includes(i) ? 'thorns' : ''} ${panel ? `panel panel-${panel.color} ${active ? 'active' : ''}` : ''} ${button ? `button-${button.color} ${echo.pressed(level, state, button.color) ? 'active' : ''}` : ''} ${i === level.exit ? 'exit' : ''}`;
     return preview ? `<span class="${classes}"></span>` : `<button type="button" class="${classes}" data-floor="${i}" aria-label="第 ${Math.floor(i / level.n) + 1} 层第 ${i % level.n + 1} 个位置"></button>`;
   }).join('');
   const token = (kind, i, content, label) => i < 0 ? '' : `<span class="side-token ${kind}" data-token="${kind}" data-position="${i}" style="--row:${Math.floor(i / level.n)};--col:${i % level.n}" role="img" aria-label="${label}">${content}</span>`;
-  const buttons = echo.actions().map(({direction}) => `<button type="button" class="quiet move-button ${hint?.direction === direction ? 'marked' : ''}" data-move="${direction}" aria-label="${directionNames[direction]}" ${state.failed ? 'disabled' : ''}><span>${arrows[direction]}</span><small>${direction === 'wait' ? '等待' : ''}</small></button>`).join('');
+  const buttons = echo.actions().map(({direction}) => `<button type="button" class="quiet move-button ${hint?.direction === direction ? 'marked' : ''}" data-move="${direction}" aria-label="${directionNames[direction]}" ${state.failed ? 'disabled' : ''}><span>${arrows[direction]}</span><small>${{up: 'W', right: 'D', down: 'S', left: 'A'}[direction]}</small></button>`).join('');
   const timeline = `<div class="timeline"><div class="timeline-label"><span>${recording ? '命运的脚步' : state.cursor < level.delay ? '黑暗复现' : '黑暗停驻'}</span><strong>${recording ? level.delay - state.queue.length : Math.max(level.delay - state.cursor, 0)}</strong></div><ol>${indices(level.delay).map(i => `<li class="${!recording && state.cursor === i ? 'current' : ''} ${!recording && state.cursor > i ? 'played' : ''}" aria-label="${directionNames[state.queue[i]] ?? '待记录'}">${arrows[state.queue[i]] ?? '·'}</li>`).join('')}</ol></div>`;
-  return `<div class="scapegoat-shell"><div class="board scapegoat-board" style="--n:${level.n}"><svg width="0" height="0" aria-hidden="true">${defs(prefix, 'gold')}</svg><div class="omen-moon"></div><i class="hanging-chain one"></i><i class="hanging-chain two"></i><div class="scapegoat-grid">${cells}${token('altar-token', level.exit, altar(prefix, state.p === level.exit), '祭坛')}${!recording ? token('echo-token', state.shadow, person(prefix, true), '黑暗中的自己') : ''}${token('player-token', state.p, person(prefix), '持火的自己')}</div>${preview ? '' : timeline}</div>${preview ? '' : `<div class="direction-pad">${buttons}</div>`}</div>`;
+  return `<div class="scapegoat-shell"><div class="board scapegoat-board" style="--n:${level.n};--rows:${level.rows ?? level.n}"><svg width="0" height="0" aria-hidden="true">${defs(prefix, 'gold')}</svg><div class="omen-moon"></div><i class="hanging-chain one"></i><i class="hanging-chain two"></i><div class="scapegoat-grid">${cells}${token('altar-token', level.exit, altar(prefix, state.p === level.exit), '祭坛')}${!recording ? token('echo-token', state.shadow, person(prefix, true), '黑暗中的自己') : ''}${token('player-token', state.p, person(prefix), '持火的自己')}</div>${preview ? '' : timeline}</div>${preview ? '' : `<div class="direction-pad">${buttons}</div>`}</div>`;
 }
 
 function targetPlate(level, side, className) {
@@ -112,7 +112,7 @@ function isometric(level, state, view = 0, preview = false, hint = null, selecte
 
 function volume(level, state, preview, hint, selected, view = 0) {
   if (preview) return `<div class="voxel-preview">${isometric(level, state, 0, true)}</div>`;
-  return `<div class="voxel-layout"><div class="voxel-inventory"><span>剩余可放置数量</span><strong>${voxel.remaining(level, state)}</strong></div><div class="voxel-model">${isometric(level, state, view, false, hint, selected)}<button type="button" class="quiet rotate-model" data-view aria-label="旋转模型视角">↻ 旋转视角</button></div></div>`;
+  return `<div class="voxel-layout"><div class="voxel-inventory"><span>剩余可放置数量</span><strong>${voxel.remaining(level, state)}</strong></div><div class="voxel-model"><div class="voxel-stage voxel-3d-stage" data-hint-cube="${hint?.i ?? ''}" aria-label="拖动旋转三维场景"></div></div></div>`;
 }
 
 function puzzleEdge(x1, y1, x2, y2, nx, ny, sign) {
@@ -137,20 +137,21 @@ function jigsawArt(level, tile, turns = 0) {
   return `<svg class="jigsaw-art" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="${id}"><path d="${path}"/></clipPath></defs><g transform="rotate(${turns * 90} 50 50)"><g clip-path="url(#${id})"><image href="./assets/dream-jigsaw.svg" x="${-(tile % level.n) * 100}" y="${-Math.floor(tile / level.n) * 100}" width="${level.n * 100}" height="${level.n * 100}"/></g><path class="jigsaw-outline" d="${path}"/></g></svg>`;
 }
 
-function picture(level, state, preview, hint) {
+function picture(level, state, preview, hint, selected) {
   const count = level.n ** 2;
   if (preview) return `<div class="dream-preview"><img src="./assets/dream-jigsaw.svg" alt=""/><i></i><b></b></div>`;
   const pieceAt = slot => {
     const tile = state.findIndex(value => Math.floor(value / 4) === slot);
     if (tile < 0) return '';
-    return `<button type="button" class="jigsaw-piece ${hint?.tile === tile ? 'marked' : ''}" data-piece="${tile}" data-slot="${slot}" aria-label="碎片 ${tile + 1}，点击旋转，拖到画框中拼合">${jigsawArt(level, tile, state[tile] % 4)}</button>`;
+    return `<button type="button" class="jigsaw-piece ${selected === tile ? 'selected' : ''} ${hint?.tile === tile ? 'marked' : ''}" data-piece="${tile}" data-slot="${slot}" aria-pressed="${selected === tile}" aria-label="碎片 ${tile + 1}，点击旋转，拖到画框中拼合">${jigsawArt(level, tile, state[tile] % 4)}</button>`;
   };
   const board = indices(count).map(slot => `<div class="jigsaw-slot ${hint?.location === slot ? 'marked' : ''}" data-slot="${slot}"><span class="slot-shape"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${jigsawPath(level, slot)}"/></svg></span>${pieceAt(slot)}</div>`).join('');
   const tray = indices(count).map(index => {
     const slot = count + index;
     return `<div class="jigsaw-slot tray-slot ${hint?.location === slot ? 'marked' : ''}" data-slot="${slot}">${pieceAt(slot)}</div>`;
   }).join('');
-  return `<div class="jigsaw-shell"><div class="jigsaw-frame"><div class="board picture jigsaw-picture" style="--n:${level.n}">${board}</div></div><aside class="jigsaw-tray"><h3>拼图碎片</h3><div style="--n:2">${tray}</div><i></i></aside></div>`;
+  const hasPieces = state.some(value => Math.floor(value / 4) < count);
+  return `<div class="jigsaw-shell"><div class="jigsaw-frame"><div class="board picture jigsaw-picture" style="--n:${level.n}">${board}</div></div><aside class="jigsaw-tray"><h3>拼图碎片</h3><div style="--n:2">${tray}</div><button type="button" class="collect-pieces" data-collect ${hasPieces ? '' : 'disabled'}>↩ 收回碎片</button><i></i></aside></div>`;
 }
 
 export const extraGames = {
@@ -158,7 +159,7 @@ export const extraGames = {
     engine: crateEngine, title: '庸人的容器', english: 'VESSEL OF MEDIOCRITY', source: '崩坏：星穹铁道',
     location: '雅利洛-Ⅵ · 愚者之箱', tags: '推箱解谜', summary: '推开军械箱，打通前往受困者身边的道路。',
     objective: '推动挡路的军械箱，抵达希莉儿所在的位置。箱子只能推动，无法拉回。',
-    rule: '使用方向键、滑动或点击相邻格移动。接近军械箱继续前进即可推动。靠近希莉儿后点击「交互」或按 E 键完成营救。',
+    rule: '使用方向键、滑动或点击相邻格移动。接近军械箱继续前进即可推动。靠近希莉儿后点击「解救」或按 F 键完成营救。',
     tip: '从受困者的位置反向寻找路线。推箱之前，先确认箱子后方有空位，自己也能绕到推动的一侧。',
     clue: directionClue,
     clear: '道路已经打通，受困者终于可以离开。',

@@ -27,7 +27,7 @@ const games = [
   ['flood', flood, [[2, 3], [4, 5], [5, 7]], 120],
   ['relay', relay, [[2, 2], [3, 4], [5, 6]], 120],
   ['crate', crate, [[4, 6], [7, 9], [10, 14]], 25],
-  ['echo', echo, [[3, 5], [6, 8], [9, 13]], 25],
+  ['echo', echo, [[3, 6], [5, 9], [7, 14]], 25],
   ['voxel', voxel, [[1, 2], [3, 4], [5, 6]], 25],
   ['mosaic', mosaic, [[5, 8], [10, 16], [14, 22]], 25]
 ];
@@ -38,7 +38,7 @@ function verify(engine, level, state, expected) {
   if (expected !== undefined) assert.equal(solution.length, expected);
   for (let i = 0; i < solution.length; i++) {
     assert.ok(!engine.won(level, state));
-    assert.ok(engine.actions(level, state).some(a => (a.type === 'swap' && solution[i].type === 'swap' && a.i === solution[i].j && a.j === solution[i].i) || JSON.stringify(a) === JSON.stringify(solution[i])));
+    assert.ok(engine.actions(level, state).some(a => a.type === solution[i].type && Object.keys(solution[i]).every(key => a[key] === solution[i][key])));
     state = engine.reduce(level, state, solution[i]);
   }
   assert.ok(engine.won(level, state));
@@ -65,10 +65,9 @@ for (const [name, engine, bands, samples] of games) {
         assert.ok(popcount(level.initial) >= 1 + level.difficulty);
       }
       if (name === 'echo') {
-        const entrances = neighbors(level.exit, level.n);
-        assert.equal(level.gates.length, 1);
-        assert.ok(entrances.includes(level.gates[0]));
-        assert.ok(entrances.every(i => i === level.gates[0] || level.walls.includes(i)));
+        assert.ok(level.buttons.length > 0 && level.panels.length > 0);
+        assert.ok(level.panels.every(panel => level.buttons.some(button => button.color === panel.color)));
+        assert.ok(level.panels.every(panel => ['pressed', 'unpressed'].includes(panel.activeWhen)));
       }
       if (extraGames[name]) assert.ok(extraGames[name].draw(level, level.initial, false, null, null).includes('class='));
     }
@@ -106,11 +105,16 @@ test('mirror supports 45-degree beams and requires every lantern', () => {
 test('flood starts at any region and targets a specified color', () => {
   const level = {n: 2, colors: 3, target: 0};
   const initial = '0120';
-  assert.equal(flood.regionAt(level, initial, 0), 1);
+  assert.deepEqual([...flood.regionAt(level, initial, 0)], [0]);
   assert.equal(flood.reduce(level, initial, {type: 'paint', i: 2, color: 0}), '0100');
   assert.equal(flood.reduce(level, initial, {type: 'paint', i: 0, color: 9}), initial);
   assert.equal(flood.won(level, '1111'), false);
   verify(flood, level, initial, 2);
+  const blocked = {n: 3, rows: 2, colors: 2, target: 1};
+  const board = '01x10x';
+  assert.equal(flood.reduce(blocked, board, {type: 'paint', i: 2, color: 1}), board);
+  assert.equal(flood.reduce(blocked, board, {type: 'paint', i: 0, color: 1}), '11x10x');
+  assert.equal(flood.won(blocked, '11x11x'), true);
 });
 
 test('flood optimized search matches unrestricted search on all 2×2 boards', () => {
@@ -162,22 +166,19 @@ test('crate pushes one crate and respects corners and walls', () => {
   assert.equal(crate.won(level, {p: 9, boxes: [], rescued: true}), true);
 });
 
-test('echo replays a fixed tape, stops, and detects collisions', () => {
-  const level = {n: 4, walls: [], delay: 2, exit: 3, plate: 1};
+test('echo records directions, replays them and uses the altar as the only goal', () => {
+  const level = {n: 6, walls: [7, 8, 9, 10], delay: 3, exit: 11, buttons: [{i: 3, color: 'yellow'}], panels: [{cells: [5], color: 'yellow', activeWhen: 'unpressed'}]};
   let state = {p: 0, shadow: 0, queue: [], cursor: 0, failed: false};
   const right = {type: 'move', direction: 'right'};
-  verify(echo, level, state, 3);
-  state = echo.reduce(level, echo.reduce(level, state, right), right);
-  assert.equal(state.shadow, 0);
-  const collision = echo.reduce(level, state, {type: 'move', direction: 'left'});
-  assert.equal(collision.failed, true);
-  assert.equal(echo.solve(level, collision), null);
-  state = echo.reduce(level, state, right);
-  assert.deepEqual(state, {p: 3, shadow: 1, queue: ['right','right'], cursor: 1, failed: false});
-  const down = {type: 'move', direction: 'down'};
-  state = echo.reduce(level, echo.reduce(level, state, down), down);
-  assert.equal(state.shadow, 2);
-  assert.equal(state.cursor, 2);
+  verify(echo, level, state);
+  assert.equal(echo.actions(level, state).length, 4);
+  for (let i = 0; i < 3; i++) state = echo.reduce(level, state, right);
+  assert.equal(state.p, 3);
+  assert.equal(state.queue.length, 3);
+  for (let i = 0; i < 3; i++) state = echo.reduce(level, state, right);
+  assert.equal(state.p, 11);
+  assert.equal(state.shadow, 3);
+  assert.equal(echo.won(level, state), true);
 });
 
 test('voxel uses two side projections, supported placement and limited inventory', () => {
@@ -200,30 +201,37 @@ test('mosaic places tray pieces, swaps occupants and rotates individual tiles', 
   assert.deepEqual(state, [20, 0, 24, 28]);
   for (let i = 0; i < 4; i++) state = mosaic.reduce(level, state, {type: 'turn', tile: 1});
   assert.deepEqual(state, [20, 0, 24, 28]);
+  state = mosaic.reduce(level, state, {type: 'place', tile: 0, location: 0});
+  state = mosaic.reduce(level, state, {type: 'collect'});
+  assert.ok(state.every(value => Math.floor(value / 4) >= 4));
 });
 
-test('echo treats missing platforms as fatal for either timeline', () => {
-  const level = {n: 3, walls: [1], delay: 1, exit: 2, plate: 0};
+test('echo distinguishes safe falls, fatal voids and ladder boundaries', () => {
+  const level = {n: 3, walls: [1, 4, 7], ladders: [0, 3], delay: 1, exit: 5};
   const initial = {p: 0, shadow: 0, queue: [], cursor: 0, failed: false};
-  const fallen = echo.reduce(level, initial, {type: 'move', direction: 'right'});
-  assert.equal(fallen.p, -1);
-  assert.equal(fallen.failed, true);
-  assert.equal(echo.solve(level, fallen), null);
-  const waiting = echo.reduce(level, initial, {type: 'move', direction: 'wait'});
-  assert.equal(waiting.p, 0);
-  assert.equal(waiting.failed, false);
+  assert.equal(echo.moveActor(level, initial, 0, 'up'), -2);
+  const fallen = echo.moveActor(level, initial, 0, 'right');
+  assert.equal(fallen, -1);
+  const ladder = {...level, walls: [4, 7]};
+  assert.equal(echo.moveActor(ladder, initial, 0, 'down'), 3);
+  assert.equal(echo.moveActor(ladder, initial, 3, 'up'), 0);
+  assert.equal(echo.moveActor(ladder, initial, 0, 'left'), -2);
+  const thorns = {...level, thorns: [1]};
+  assert.equal(echo.moveActor(thorns, initial, 0, 'right'), -1);
+  const replay = {...initial, queue: ['right']};
+  const blocked = echo.reduce({...level, walls: [4, 7]}, replay, {type: 'move', direction: 'left'});
+  assert.equal(blocked.p, 0);
+  assert.equal(blocked.shadow, 1);
+  assert.equal(blocked.cursor, 1);
+  assert.equal(blocked.failed, false);
 });
 
-test('echo opens the altar path only while darkness holds the button', () => {
-  const level = {n: 3, walls: [], gates: [1], delay: 1, exit: 2, plate: 0};
+test('echo changes both actors landing when a colored panel retracts', () => {
+  const level = {n: 3, walls: [3, 4, 5, 6, 7, 8], delay: 1, exit: 2, buttons: [{i: 0, color: 'yellow'}], panels: [{cells: [1], color: 'yellow', activeWhen: 'unpressed'}]};
   const initial = {p: 0, shadow: 0, queue: [], cursor: 0, failed: false};
-  const closed = echo.reduce(level, initial, {type: 'move', direction: 'right'});
-  assert.equal(closed.failed, true);
-  const replay = {...initial, queue: ['wait']};
-  assert.equal(echo.opened(level, replay), true);
-  const bridge = echo.reduce(level, replay, {type: 'move', direction: 'right'});
-  assert.equal(bridge.p, 1);
-  assert.equal(bridge.failed, false);
-  const altar = echo.reduce(level, bridge, {type: 'move', direction: 'right'});
-  assert.equal(echo.won(level, altar), true);
+  const state = echo.reduce(level, initial, {type: 'move', direction: 'right'});
+  assert.equal(state.p, -1);
+  assert.equal(state.failed, true);
+  assert.equal(echo.supported(level, state, 1), false);
+  assert.equal(echo.moveActor(level, state, 1, 'right'), 2);
 });

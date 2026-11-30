@@ -1,7 +1,7 @@
 const prefix = `game-lab:${self.registration.scope}:`;
-const cacheName = prefix + 'v4';
+const cacheName = prefix + 'v5';
 const files = [
-  './', './index.html', './style.css', './app.js', './campaign.js', './views.js', './extra-views.js', './storage.js', './motion.js', './scene.js', './assets/optical-archive.webp', './assets/dream-jigsaw.svg',
+  './', './index.html', './style.css', './app.js', './campaign.js', './views.js', './extra-views.js', './storage.js', './motion.js', './scene.js', './voxel-3d.js', './assets/optical-archive.webp', './assets/dream-jigsaw.svg',
   './games/common.js', './games/mirror.js', './games/flood.js', './games/switch.js',
   './games/crate.js', './games/echo.js', './games/voxel.js', './games/mosaic.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png'

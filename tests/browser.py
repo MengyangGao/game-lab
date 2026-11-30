@@ -82,6 +82,9 @@ with sync_playwright() as playwright:
     expect(page.locator(".stats")).to_contain_text("1 步")
     expect(page.locator(".drag-ghost")).to_have_count(0)
     expect(page.locator(".jigsaw-picture [data-piece='0']")).to_be_visible()
+    page.get_by_role("button", name="收回碎片").click()
+    expect(page.locator(".stats")).to_contain_text("2 步")
+    expect(page.locator(".jigsaw-tray [data-piece='0']")).to_be_visible()
     page.get_by_role("button", name="玩法说明").click()
     expect(page.locator("#help")).to_be_visible()
     page.get_by_role("button", name="关闭玩法说明").click()
@@ -89,6 +92,7 @@ with sync_playwright() as playwright:
 
     page.goto(f"{URL}#mirror/4")
     expect(page.locator(".optical-target")).to_have_count(0)
+    page.locator("[data-mirror='0']").click()
     page.locator("[data-rotate='0'][data-direction='1']").click()
     expect(page.locator(".stats")).to_contain_text("1 步")
     expect(page.locator("[data-shift]").first).to_be_visible()
@@ -104,47 +108,38 @@ with sync_playwright() as playwright:
             break
         for text in ["玩法提示", "标出位置", "执行提示"]:
             page.get_by_role("button", name=text, exact=True).click()
-    page.get_by_role("button", name="与希莉儿交互").click()
+    page.get_by_role("button", name="解救希莉儿").click()
     expect(page.get_by_text("挑战成功", exact=True)).to_be_visible()
 
     page.goto(f"{URL}#echo/1")
-    expect(page.locator(".gate.gap")).to_have_count(1)
-    for moves in (1, 2, 3):
-        page.get_by_role("button", name="等待", exact=True).click()
+    expect(page.locator("[data-move='wait']")).to_have_count(0)
+    expect(page.locator(".panel-yellow").first).to_be_visible()
+    for moves in range(1, 7):
+        page.keyboard.press("d")
         expect(page.locator(".stats")).to_contain_text(f"{moves} 步")
-    expect(page.locator(".feedback")).to_contain_text("触碰了黑暗")
-    page.get_by_role("button", name="撤销").click()
-    expect(page.locator(".feedback")).not_to_contain_text("触碰了黑暗")
-    page.get_by_role("button", name="重置").click()
-    for _ in range(12):
-        if page.locator(".gate.platform").count():
-            break
-        for text in ["玩法提示", "标出位置", "执行提示"]:
-            page.get_by_role("button", name=text, exact=True).click()
-    expect(page.locator(".gate.platform")).to_have_count(1)
+    expect(page.get_by_text("挑战成功", exact=True)).to_be_visible()
+    expect(page.locator("[data-token='player-token']")).to_have_attribute("data-position", "11")
 
     page.goto(f"{URL}#voxel/1")
     expect(page.locator("[data-cube]")).to_have_count(0)
     inventory = page.locator(".voxel-inventory strong").inner_text()
-    page.locator("[data-base]").first.click()
+    page.locator("[data-base='2']").click()
     expect(page.locator("[data-cube]").first).to_be_visible()
     expect(page.locator(".stats")).to_contain_text("0 步")
     page.locator("[data-cube]").first.click()
     expect(page.locator(".stats")).to_contain_text("1 步")
     expect(page.locator(".voxel-inventory strong")).not_to_have_text(inventory)
-    position = page.locator(".isometric [data-voxel='0']").get_attribute("transform")
-    page.get_by_role("button", name="旋转模型视角").click()
-    expect(page.locator(".isometric [data-voxel='0']")).not_to_have_attribute("transform", position)
-    position = page.locator(".isometric [data-voxel='0']").get_attribute("transform")
-    bounds = page.locator(".voxel-stage").bounding_box()
+    yaw = page.locator(".voxel-3d-stage").get_attribute("data-yaw")
+    bounds = page.locator(".voxel-3d-stage").bounding_box()
     page.mouse.move(bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2)
     page.mouse.down()
     page.mouse.move(bounds["x"] + bounds["width"] / 2 + 90, bounds["y"] + bounds["height"] / 2, steps=5)
     page.mouse.up()
-    expect(page.locator(".isometric [data-voxel='0']")).not_to_have_attribute("transform", position)
+    expect(page.locator(".voxel-3d-stage")).not_to_have_attribute("data-yaw", yaw)
     expect(page.locator(".stats")).to_contain_text("1 步")
 
     page.goto(f"{URL}#flood/1")
+    expect(page.locator(".pigment-blocked").first).to_be_visible()
     page.locator("[data-color]").first.focus()
     page.keyboard.press("ArrowRight")
     expect(page.locator("[data-color]").nth(1)).to_be_focused()
@@ -213,6 +208,16 @@ with sync_playwright() as playwright:
             cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y}]})
         cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
         expect(phone.locator(".stats")).to_contain_text("1 步")
+        phone.goto(f"{URL}#voxel/1")
+        yaw = phone.locator(".voxel-3d-stage").get_attribute("data-yaw")
+        bounds = phone.locator(".voxel-3d-stage").bounding_box()
+        x, y = bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+        for fraction in (.33, .66, 1):
+            cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + fraction * 80, "y": y}]})
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        expect(phone.locator(".voxel-3d-stage")).not_to_have_attribute("data-yaw", yaw)
+        expect(phone.locator(".stats")).to_contain_text("0 步")
     for game in ["mirror", "mosaic"]:
         phone.goto(f"{URL}#{game}/2")
         for _ in range(16):

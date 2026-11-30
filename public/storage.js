@@ -1,5 +1,5 @@
 const key = 'game-lab.v1';
-const rulesRevision = 6;
+const rulesRevision = 7;
 const defaults = {motion: false, symbols: true};
 const isRecord = value => value && typeof value === 'object' && !Array.isArray(value);
 

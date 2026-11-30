@@ -48,7 +48,7 @@ for (const id of ['mirror', 'flood', 'relay', 'crate', 'echo', 'voxel', 'mosaic'
   command('hint');
   check(app.innerHTML.includes('标出位置'), `strategy: ${id}`);
   command('hint');
-  check(app.innerHTML.includes('marked'), `highlight: ${id}`);
+  check(id === 'voxel' ? /data-hint-cube="\d/.test(app.innerHTML) : app.innerHTML.includes('marked'), `highlight: ${id}`);
   command('hint');
   check(app.innerHTML.includes('1</strong> 步'), `execute: ${id}`);
   route('#');
