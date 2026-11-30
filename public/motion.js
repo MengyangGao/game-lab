@@ -3,10 +3,47 @@ import {mirrorPositions} from './games/mirror.js';
 
 const ease = 'cubic-bezier(.22,.76,.28,1)';
 
+export function inferUndoAction(id, level, before, after) {
+  if (id === 'crate' || id === 'echo') {
+    if (before.rescued && !after.rescued) return {type: 'interact'};
+    return {type: 'move'};
+  }
+  if (id === 'flood') {
+    const i = [...before].findIndex((color, index) => color !== after[index]);
+    return i < 0 ? null : {type: 'paint', i, color: Number(after[i])};
+  }
+  if (id === 'mirror') {
+    const beforePositions = mirrorPositions(level, before);
+    const afterPositions = mirrorPositions(level, after);
+    const shifted = beforePositions.findIndex((position, i) => position !== afterPositions[i]);
+    if (shifted >= 0) {
+      const track = level.tracks.findIndex(track => track.mirror === shifted);
+      return {type: 'shift', i: track};
+    }
+    const i = level.mirrors.findIndex((_, index) => ((before >> (index * 3)) & 7) !== ((after >> (index * 3)) & 7));
+    if (i < 0) return null;
+    const delta = (((after >> (i * 3)) & 7) - ((before >> (i * 3)) & 7) + 8) % 8;
+    return {type: 'rotate', i, direction: delta === 1 ? 1 : -1};
+  }
+  if (id === 'mosaic') {
+    const tile = before.findIndex((value, i) => value !== after[i]);
+    if (tile < 0) return null;
+    return Math.floor(before[tile] / 4) === Math.floor(after[tile] / 4)
+      ? {type: 'turn', tile, direction: -1}
+      : {type: 'place', tile, location: Math.floor(after[tile] / 4)};
+  }
+  if (id === 'relay') return {type: 'toggle'};
+  return null;
+}
+
 export function playMotion(root, level, before, after, action) {
   const animate = (selector, frames, duration = 260, delay = 0) => root.querySelector(selector)?.animate(frames, {duration, delay, easing: ease, fill: 'backwards'});
   const slide = (selector, from, to, duration = 245) => {
     if (from === to) return;
+    if (from < 0 || to < 0) {
+      animate(selector, [{opacity: 0}, {opacity: 1}], 300);
+      return;
+    }
     const token = root.querySelector(selector);
     if (!token) return;
     const board = token.closest('.scene-board');
@@ -29,9 +66,9 @@ export function playMotion(root, level, before, after, action) {
   switch (action.type) {
     case 'rotate': {
       animate(`[data-mirror-index="${action.i}"] .mirror-rotor`, [
-        {scale: '.08 1', filter: 'brightness(1.8)'},
-        {scale: '1 1', filter: 'brightness(1)'}
-      ], 390);
+        {rotate: `${-action.direction * 22.5}deg`, filter: 'brightness(1.5)'},
+        {rotate: '0deg', filter: 'brightness(1)'}
+      ], 280);
       animate('.beam-core', [{opacity: .25}, {opacity: 1}], 400, 130);
       break;
     }
@@ -85,12 +122,17 @@ export function playMotion(root, level, before, after, action) {
       if (after.failed) animate('.walk-board, .scapegoat-board', [{filter: 'brightness(1.5) saturate(.4)'}, {filter: 'none'}], 450);
       break;
     }
+    case 'interact':
+      animate('.rescue-token', [{filter: 'brightness(1.8) drop-shadow(0 0 18px #ffe5a5)'}, {filter: 'brightness(1)'}], 520);
+      break;
     case 'place':
       animate(`[data-piece="${action.tile}"]`, [{scale: '1.14', filter: 'brightness(1.35)'}, {scale: '1', filter: 'brightness(1)'}], 300);
       break;
-    case 'turn':
-      animate(`[data-piece="${action.tile}"]`, [{transform: 'rotate(-90deg) scale(.88)'}, {transform: 'rotate(0) scale(1)'}], 330);
+    case 'turn': {
+      const direction = action.direction ?? 1;
+      animate(`[data-piece="${action.tile}"]`, [{transform: `rotate(${-direction * 90}deg) scale(.88)`}, {transform: 'rotate(0) scale(1)'}], 330);
       break;
+    }
     case 'toggle':
       for (let i = 0; i < level.n ** 2; i++) {
         if ((before ^ after) & (1 << i)) animate(`[data-cell="${i}"]`, [{filter: 'brightness(.65)'}, {filter: 'none'}], 320);
@@ -103,7 +145,7 @@ export function playMotion(root, level, before, after, action) {
   }
 }
 
-export function connectGestures(root, {place, move}) {
+export function connectGestures(root, {place, move, rotate}) {
   let gesture;
   let blockClickUntil = 0;
 
@@ -117,9 +159,10 @@ export function connectGestures(root, {place, move}) {
   root.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
     const piece = event.target.closest('[data-piece]');
-    const board = piece?.closest('.jigsaw-shell') ?? piece?.closest('.picture') ?? event.target.closest('.workbench .walk-board, .workbench .scapegoat-board');
+    const model = event.target.closest('.workbench .voxel-stage');
+    const board = piece?.closest('.jigsaw-shell') ?? piece?.closest('.picture') ?? event.target.closest('.workbench .walk-board, .workbench .scapegoat-board') ?? model;
     if (!board) return;
-    gesture = {id: event.pointerId, x: event.clientX, y: event.clientY, board, piece};
+    gesture = {id: event.pointerId, x: event.clientX, y: event.clientY, board, piece, model};
   });
 
   root.addEventListener('pointermove', event => {
@@ -145,7 +188,7 @@ export function connectGestures(root, {place, move}) {
 
   globalThis.addEventListener?.('pointerup', event => {
     if (!gesture || event.pointerId !== gesture.id) return;
-    const {piece, ghost, board, x, y} = gesture;
+    const {piece, ghost, board, x, y, model} = gesture;
     finish();
     const target = document.elementFromPoint(event.clientX, event.clientY);
     if (piece) {
@@ -159,6 +202,13 @@ export function connectGestures(root, {place, move}) {
     }
     const dx = event.clientX - x;
     const dy = event.clientY - y;
+    if (model) {
+      if (Math.abs(dx) > 30) {
+        blockClickUntil = Date.now() + 100;
+        rotate?.(dx > 0 ? 1 : -1);
+      }
+      return;
+    }
     if (Math.hypot(dx, dy) > 27) {
       move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
     } else {

@@ -88,27 +88,61 @@ with sync_playwright() as playwright:
     expect(page.locator("#help")).not_to_be_visible()
 
     page.goto(f"{URL}#mirror/4")
+    expect(page.locator(".optical-target")).to_have_count(0)
+    page.locator("[data-rotate='0'][data-direction='1']").click()
+    expect(page.locator(".stats")).to_contain_text("1 步")
     expect(page.locator("[data-shift]").first).to_be_visible()
     page.locator("[data-shift]").first.click()
-    expect(page.locator(".stats")).to_contain_text("1 步")
+    expect(page.locator(".stats")).to_contain_text("2 步")
 
     page.goto(f"{URL}#crate/1")
     page.locator("[data-floor='12']").click()
     expect(page.locator("[data-token='player-token']")).to_have_attribute("data-position", "12")
+    page.get_by_role("button", name="重置").click()
+    for _ in range(12):
+        if page.locator("[data-interact]").count():
+            break
+        for text in ["玩法提示", "标出位置", "执行提示"]:
+            page.get_by_role("button", name=text, exact=True).click()
+    page.get_by_role("button", name="与希莉儿交互").click()
+    expect(page.get_by_text("挑战成功", exact=True)).to_be_visible()
 
     page.goto(f"{URL}#echo/1")
+    expect(page.locator(".gate.gap")).to_have_count(1)
     for moves in (1, 2, 3):
         page.get_by_role("button", name="等待", exact=True).click()
         expect(page.locator(".stats")).to_contain_text(f"{moves} 步")
     expect(page.locator(".feedback")).to_contain_text("触碰了黑暗")
     page.get_by_role("button", name="撤销").click()
     expect(page.locator(".feedback")).not_to_contain_text("触碰了黑暗")
+    page.get_by_role("button", name="重置").click()
+    for _ in range(12):
+        if page.locator(".gate.platform").count():
+            break
+        for text in ["玩法提示", "标出位置", "执行提示"]:
+            page.get_by_role("button", name=text, exact=True).click()
+    expect(page.locator(".gate.platform")).to_have_count(1)
 
     page.goto(f"{URL}#voxel/1")
+    expect(page.locator("[data-cube]")).to_have_count(0)
+    inventory = page.locator(".voxel-inventory strong").inner_text()
+    page.locator("[data-base]").first.click()
+    expect(page.locator("[data-cube]").first).to_be_visible()
+    expect(page.locator(".stats")).to_contain_text("0 步")
+    page.locator("[data-cube]").first.click()
+    expect(page.locator(".stats")).to_contain_text("1 步")
+    expect(page.locator(".voxel-inventory strong")).not_to_have_text(inventory)
     position = page.locator(".isometric [data-voxel='0']").get_attribute("transform")
     page.get_by_role("button", name="旋转模型视角").click()
     expect(page.locator(".isometric [data-voxel='0']")).not_to_have_attribute("transform", position)
-    expect(page.locator(".stats")).to_contain_text("0 步")
+    position = page.locator(".isometric [data-voxel='0']").get_attribute("transform")
+    bounds = page.locator(".voxel-stage").bounding_box()
+    page.mouse.move(bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(bounds["x"] + bounds["width"] / 2 + 90, bounds["y"] + bounds["height"] / 2, steps=5)
+    page.mouse.up()
+    expect(page.locator(".isometric [data-voxel='0']")).not_to_have_attribute("transform", position)
+    expect(page.locator(".stats")).to_contain_text("1 步")
 
     page.goto(f"{URL}#flood/1")
     page.locator("[data-color]").first.focus()

@@ -1,7 +1,7 @@
 import {games} from './views.js';
 import {campaign} from './campaign.js';
 import {readSave, writeSave} from './storage.js';
-import {connectGestures, playMotion} from './motion.js';
+import {connectGestures, playMotion, inferUndoAction} from './motion.js';
 import {directions, step} from './games/common.js';
 
 const app = document.querySelector('#app');
@@ -107,8 +107,9 @@ function play(refocus, announcement) {
   const [filled, all] = id === 'flood' ? game.engine.coverage(level, state) : [];
   const remaining = level.par + 1 - moves;
   const limited = id === 'flood';
-  const failed = state.failed || (limited && remaining <= 0 && !solved);
-  const failure = state.failed ? (state.p < 0 || state.shadow < 0 ? '有一方掉下了平台。撤销一步，重新规划路线。' : '你触碰了黑暗。撤销一步，错开两条轨迹后再试。') : '步数已用尽。撤销一步调整染色顺序，或重置后再试。';
+  const unsolvable = !solved && !state.failed && ((id === 'echo' && state.queue.length === level.delay) || id === 'voxel') && game.engine.solve(level, state) === null;
+  const failed = state.failed || unsolvable || (limited && remaining <= 0 && !solved);
+  const failure = unsolvable ? '当前局面已无法完成。撤销一步，或重置后重新规划。' : state.failed ? (state.p < 0 || state.shadow < 0 ? '有一方掉下了平台。撤销一步，重新规划路线。' : '你触碰了黑暗。撤销一步，错开两条轨迹后再试。') : '步数已用尽。撤销一步调整染色顺序，或重置后再试。';
   const best = Number.isInteger(data.best[slot]) ? data.best[slot] : '—';
   const clear = solved ? `<div class="clear-overlay"><div class="clear-sigil"><i></i><b>✓</b></div><h2>挑战成功</h2><a class="primary" href="${next}">${random ? '新的挑战' : Number(level.id) < campaign[id].length ? '下一关' : '继续挑战'}<b>→</b></a></div>` : '';
   app.innerHTML = `<div class="game-nav"><a href="#">${icon('levels')}返回</a></div>
@@ -135,7 +136,7 @@ function play(refocus, announcement) {
   </div>`;
   if (refocus) {
     const target = app.querySelector(refocus);
-    const fallback = app.querySelector('.clear-overlay a') ?? app.querySelector('[data-cell], [data-color], [data-move], [data-cube], [data-piece], [data-shift]');
+    const fallback = app.querySelector('.clear-overlay a') ?? app.querySelector('[data-cell], [data-color], [data-move], [data-cube], [data-piece], [data-shift], [data-base]');
     (target?.disabled ? fallback : target)?.focus({preventScroll: true});
   }
 }
@@ -156,14 +157,15 @@ function update(action, refocus) {
     history.push(next);
     if (!random && game.engine.won(level, next)) data.best[slot] = Math.min(data.best[slot] ?? Infinity, history.length);
   }
-  if (action === 'undo' || action === 'reset') selected = null;
+  if (action === 'undo' || action === 'reset' || action.type === 'cube') selected = null;
   data.sessions[slot] = {identity, history};
   hint = 0;
   hintAction = null;
   save();
   play(refocus, action === 'undo' ? '已撤销上一步。' : action === 'reset' ? '机关已恢复到初始状态。' : '');
-  if (typeof action === 'object' && !data.preferences.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    playMotion(app, level, state, history.at(-1) ?? level.initial, action);
+  const motionAction = typeof action === 'object' ? action : action === 'undo' ? inferUndoAction(id, level, state, history.at(-1) ?? level.initial) : null;
+  if (motionAction && !data.preferences.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    playMotion(app, level, state, history.at(-1) ?? level.initial, motionAction);
   }
 }
 
@@ -173,8 +175,16 @@ const suppressClick = connectGestures(app, {
     if (!current?.game.movement) return;
     const {level, history} = current;
     const {p} = history.at(-1) ?? level.initial;
+    if (current.id === 'crate' && input === level.exit && current.game.engine.actions(level, history.at(-1) ?? level.initial).some(action => action.type === 'interact')) {
+      return update({type: 'interact'});
+    }
     const direction = typeof input === 'string' ? input : directions.find(key => step(p, level.n, key) === input);
     if (direction) update({type: 'move', direction});
+  },
+  rotate: direction => {
+    if (current?.id !== 'voxel') return;
+    modelView = (modelView + direction + 4) % 4;
+    play('[data-view]');
   }
 });
 
@@ -187,9 +197,15 @@ app.addEventListener('click', event => {
   }
   if (!current) return;
   const button = event.target.closest('button');
-  if (!button || (button.dataset.piece !== undefined && suppressClick())) return;
-  const {cell, color, command, cube, move, piece, view, shift} = button.dataset;
+  if (!button || (suppressClick() && ['piece', 'base', 'cube', 'view'].some(name => button.dataset[name] !== undefined))) return;
+  const {cell, color, command, cube, move, piece, view, shift, base, rotate, direction, interact} = button.dataset;
+  if (interact !== undefined) return update({type: 'interact'}, '[data-interact]');
+  if (rotate !== undefined) return update({type: 'rotate', i: Number(rotate), direction: Number(direction)}, `[data-rotate="${rotate}"][data-direction="${direction}"]`);
   if (shift !== undefined) return update({type: 'shift', i: Number(shift)}, `[data-shift="${shift}"]`);
+  if (base !== undefined && current.id === 'voxel') {
+    selected = Number(base);
+    return play(`[data-base="${base}"]`);
+  }
   if (view !== undefined) {
     modelView = (modelView + 1) % 4;
     return play('[data-view]');
@@ -232,6 +248,13 @@ app.addEventListener('click', event => {
 });
 
 document.addEventListener('keydown', event => {
+  if (current?.id === 'crate' && event.key.toLowerCase() === 'e' && !settings.open && !help.open) {
+    const {level, history, game} = current;
+    if (game.engine.actions(level, history.at(-1) ?? level.initial).some(action => action.type === 'interact')) {
+      event.preventDefault();
+      return update({type: 'interact'}, '[data-interact]');
+    }
+  }
   const offsets = {ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1]};
   const delta = offsets[event.key];
   if (current?.game.movement && !settings.open && !help.open && event.target.tagName !== 'SELECT' && event.target.tagName !== 'INPUT') {

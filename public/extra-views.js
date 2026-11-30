@@ -44,22 +44,26 @@ function walkBoard(level, state, preview, hint, hasEcho) {
   ].join('');
   const floorHits = preview ? '' : indices(level.n ** 2).filter(i => !level.walls.includes(i)).map(i =>
     hit(level.n, i, `data-floor="${i}"`, `第 ${Math.floor(i / level.n) + 1} 行第 ${i % level.n + 1} 列`, 'walk-hit')).join('');
-  const playable = hasEcho ? echo.actions(level, state) : crateEngine.actions();
+  const playable = hasEcho ? echo.actions(level, state) : crateEngine.actions(level, state).filter(action => action.type === 'move');
   const buttons = (hasEcho ? echo.actions() : playable).map(({direction}) =>
     `<button type="button" class="quiet move-button ${hint?.direction === direction ? 'marked' : ''}" data-move="${direction}" aria-label="${directionNames[direction]}" ${state.failed ? 'disabled' : ''}><span>${arrows[direction]}</span><small>${direction === 'wait' ? '等待' : ''}</small></button>`).join('');
+  const interaction = !hasEcho && crateEngine.actions(level, state).some(action => action.type === 'interact')
+    ? '<button type="button" class="quiet interact-button" data-interact aria-label="与希莉儿交互">交互</button>' : '';
   const recording = state.queue?.length < level.delay;
   const timeline = hasEcho ? `<div class="timeline"><div class="timeline-label"><span>${recording ? '黑暗记录' : state.cursor < level.delay ? '黑暗复现' : '黑暗停驻'}</span><strong>${recording ? level.delay - state.queue.length : Math.max(level.delay - state.cursor, 0)}</strong></div><ol>${indices(level.delay).map(i =>
     `<li class="${!recording && state.cursor === i ? 'current' : ''} ${!recording && state.cursor > i ? 'played' : ''}" aria-label="${directionNames[state.queue[i]] ?? '待记录'}">${arrows[state.queue[i]] ?? '·'}</li>`).join('')}</ol></div>` : '';
   const content = `${floorTiles(level.n, prefix)}${special}${walls}`;
-  return `<div class="walk-scene"><div class="board scene-board walk-board ${hasEcho ? 'omen-board' : 'belobog-board'}" style="--n:${level.n}" ${preview ? 'aria-hidden="true"' : 'aria-label="机关移动区域"'}>${atmosphere(prefix, hasEcho ? '#d2a959' : '#8aa6c0')}${sceneSvg(prefix, tone, content)}${floorHits}${tokens}<span class="scene-caption">${hasEcho ? '翁法罗斯 · 命运回廊' : '雅利洛-Ⅵ · 边缘通路'}</span></div>${preview ? '' : `${timeline}<div class="direction-pad">${buttons}</div>`}</div>`;
+  return `<div class="walk-scene"><div class="board scene-board walk-board ${hasEcho ? 'omen-board' : 'belobog-board'}" style="--n:${level.n}" ${preview ? 'aria-hidden="true"' : 'aria-label="机关移动区域"'}>${atmosphere(prefix, hasEcho ? '#d2a959' : '#8aa6c0')}${sceneSvg(prefix, tone, content)}${floorHits}${tokens}<span class="scene-caption">${hasEcho ? '翁法罗斯 · 命运回廊' : '雅利洛-Ⅵ · 边缘通路'}</span></div>${preview ? '' : `${timeline}<div class="direction-pad">${buttons}${interaction}</div>`}</div>`;
 }
 
 function scapegoatBoard(level, state, preview, hint) {
   const prefix = 'omen';
   const recording = state.queue.length < level.delay;
+  const opened = echo.opened(level, state);
   const cells = indices(level.n ** 2).map(i => {
-    const gap = level.walls.includes(i);
-    const classes = `scapegoat-cell ${gap ? 'gap' : 'platform'} ${i === level.plate ? 'plate' : ''} ${i === level.exit ? 'exit' : ''}`;
+    const gate = level.gates?.includes(i);
+    const gap = level.walls.includes(i) || (gate && !opened);
+    const classes = `scapegoat-cell ${gap ? 'gap' : 'platform'} ${gate ? 'gate' : ''} ${i === level.plate ? `plate ${opened ? 'active' : ''}` : ''} ${i === level.exit ? 'exit' : ''}`;
     return preview ? `<span class="${classes}"></span>` : `<button type="button" class="${classes}" data-floor="${i}" aria-label="第 ${Math.floor(i / level.n) + 1} 层第 ${i % level.n + 1} 个位置"></button>`;
   }).join('');
   const token = (kind, i, content, label) => i < 0 ? '' : `<span class="side-token ${kind}" data-token="${kind}" data-position="${i}" style="--row:${Math.floor(i / level.n)};--col:${i % level.n}" role="img" aria-label="${label}">${content}</span>`;
@@ -69,15 +73,19 @@ function scapegoatBoard(level, state, preview, hint) {
 }
 
 function targetPlate(level, side, className) {
-  const cells = indices(4).map(i => {
+  const rows = level.count / 4;
+  const height = rows * 34 + 37;
+  const cells = indices(rows * 2).map(i => {
     const required = Boolean(level.targets[side] & bit(i));
-    return `<rect class="${required ? 'required' : ''}" x="${21 + (i % 2) * 30}" y="${18 + (1 - Math.floor(i / 2)) * 34}" width="27" height="30" rx="1"/>`;
+    return `<rect class="${required ? 'required' : ''}" x="${21 + (i % 2) * 30}" y="${18 + (rows - 1 - Math.floor(i / 2)) * 34}" width="27" height="30" rx="1"/>`;
   }).join('');
-  return `<svg class="target-plate ${className}" viewBox="0 0 100 105" aria-hidden="true"><path class="plate-frame" d="M8 4H92V99H8ZM14 10H86V93H14Z"/>${cells}<path class="plate-corner" d="M3 17V0H20M80 0H97V17M3 88V105H20M80 105H97V88"/></svg>`;
+  return `<svg class="target-plate ${className}" viewBox="0 0 100 ${height}" aria-hidden="true"><path class="plate-frame" d="M8 4H92V${height - 6}H8ZM14 10H86V${height - 12}H14Z"/>${cells}<path class="plate-corner" d="M3 17V0H20M80 0H97V17M3 ${height - 17}V${height}H20M80 ${height}H97V${height - 17}"/></svg>`;
 }
 
-function isometric(level, state, goal, view = 0, preview = false, hint = null) {
+function isometric(level, state, view = 0, preview = false, hint = null, selected = null) {
   const hits = [];
+  const available = preview || selected === null || selected === undefined ? [] : voxel.placements(level, state, selected);
+  if (!preview && hint?.type === 'cube' && !available.includes(hint.i)) available.push(hint.i);
   const cubes = indices(level.count).map(i => {
     const x = i % 2;
     const y = Math.floor(i / 2) % 2;
@@ -87,10 +95,10 @@ function isometric(level, state, goal, view = 0, preview = false, hint = null) {
     const dx = 100 + (x - y) * 38;
     const dy = 145 + (x + y) * 20 - z * 42;
     const filled = Boolean(state & bit(i));
-    const required = Boolean(goal & bit(i));
-    const locked = Boolean(level.initial & bit(i));
-    if (!preview && !locked && (filled || required)) hits.push(`<button type="button" class="voxel-hit ${hint?.i === i ? 'marked' : ''}" style="left:${dx / 2}%;top:${(dy + 1) / 185 * 100}%" data-cube="${i}" aria-pressed="${filled}" aria-label="${filled ? '移除' : '搭建'}第 ${z + 1} 层资源块"></button>`);
-    return `<g transform="translate(${dx} ${dy})" data-voxel="${i}" class="${filled ? 'occupied' : required ? 'empty target' : 'empty void'} ${locked ? 'locked' : ''}">
+    const placeable = available.includes(i);
+    if (!preview && filled) hits.push(`<button type="button" class="voxel-hit base-hit ${selected === i ? 'selected' : ''}" style="left:${dx / 2}%;top:${(dy + 1) / 185 * 100}%" data-base="${i}" aria-pressed="${selected === i}" aria-label="选择第 ${z + 1} 层基座方块"></button>`);
+    if (!preview && placeable) hits.push(`<button type="button" class="voxel-hit ${hint?.i === i ? 'marked' : ''}" style="left:${dx / 2}%;top:${(dy + 1) / 185 * 100}%" data-cube="${i}" aria-pressed="false" aria-label="在第 ${z + 1} 层搭建资源块"></button>`);
+    return `<g transform="translate(${dx} ${dy})" data-voxel="${i}" class="${filled ? 'occupied' : placeable ? 'empty target' : 'empty void'} ${selected === i ? 'selected' : ''}">
       <path class="cube-left" d="M-38 0 0 20 0 62-38 42Z"/>
       <path class="cube-right" d="M0 20 38 0 38 42 0 62Z"/>
       <path class="cube-top" d="M0-20 38 0 0 20-38 0Z"/>
@@ -99,14 +107,12 @@ function isometric(level, state, goal, view = 0, preview = false, hint = null) {
       <path class="cube-rune" d="M0-6 11 1 0 7-11 1Z"/>
     </g>`;
   }).join('');
-  return `<div class="voxel-stage">${preview ? '' : `${targetPlate(level, 1, 'target-left')}${targetPlate(level, 2, 'target-right')}`}<svg class="isometric" viewBox="0 20 200 185" aria-hidden="true">${defs('voxel-model', 'jade')}<ellipse cx="100" cy="175" rx="85" ry="20" fill="#55d8c7" opacity=".08" filter="url(#voxel-model-soft)"/>${cubes}</svg>${hits.join('')}</div>`;
+  return `<div class="voxel-stage">${preview ? '' : `${targetPlate(level, 0, 'target-left')}${targetPlate(level, 1, 'target-right')}`}<svg class="isometric" viewBox="0 20 200 185" aria-hidden="true">${defs('voxel-model', 'jade')}<ellipse cx="100" cy="175" rx="85" ry="20" fill="#55d8c7" opacity=".08" filter="url(#voxel-model-soft)"/>${cubes}</svg>${hits.join('')}</div>`;
 }
 
-function volume(level, state, preview, hint, _, view = 0) {
-  let goal = level.initial;
-  for (const action of voxel.solve(level, goal) ?? []) goal = voxel.reduce(level, goal, action);
-  if (preview) return `<div class="voxel-preview">${isometric(level, state, goal, 0, true)}</div>`;
-  return `<div class="voxel-layout"><div class="voxel-model">${isometric(level, state, goal, view, false, hint)}<button type="button" class="quiet rotate-model" data-view aria-label="旋转模型视角">↻ 旋转视角</button></div></div>`;
+function volume(level, state, preview, hint, selected, view = 0) {
+  if (preview) return `<div class="voxel-preview">${isometric(level, state, 0, true)}</div>`;
+  return `<div class="voxel-layout"><div class="voxel-inventory"><span>剩余可放置数量</span><strong>${voxel.remaining(level, state)}</strong></div><div class="voxel-model">${isometric(level, state, view, false, hint, selected)}<button type="button" class="quiet rotate-model" data-view aria-label="旋转模型视角">↻ 旋转视角</button></div></div>`;
 }
 
 function puzzleEdge(x1, y1, x2, y2, nx, ny, sign) {
@@ -152,7 +158,7 @@ export const extraGames = {
     engine: crateEngine, title: '庸人的容器', english: 'VESSEL OF MEDIOCRITY', source: '崩坏：星穹铁道',
     location: '雅利洛-Ⅵ · 愚者之箱', tags: '推箱解谜', summary: '推开军械箱，打通前往受困者身边的道路。',
     objective: '推动挡路的军械箱，抵达希莉儿所在的位置。箱子只能推动，无法拉回。',
-    rule: '使用方向键、滑动或点击相邻格移动。接近军械箱继续前进即可推动；一次只能推动一个箱子。',
+    rule: '使用方向键、滑动或点击相邻格移动。接近军械箱继续前进即可推动。靠近希莉儿后点击「交互」或按 E 键完成营救。',
     tip: '从受困者的位置反向寻找路线。推箱之前，先确认箱子后方有空位，自己也能绕到推动的一侧。',
     clue: directionClue,
     clear: '道路已经打通，受困者终于可以离开。',
@@ -163,9 +169,9 @@ export const extraGames = {
     engine: voxel, title: '枘凿六合·Remake', english: 'HEXANEXUS: REMAKE', source: '崩坏：星穹铁道',
     location: '仙舟「罗浮」 · 庙趣满堂', tags: '空间构筑', summary: '搭建资源块，补全枘凿六合的结构。',
     objective: '在装置上堆叠资源块，使之与两侧金色薄板上的图案对应。',
-    rule: '点击模型上的虚影搭建资源块，点击已搭建的资源块可移除。使用旋转按钮观察，两侧金色薄板显示目标投影。',
+    rule: '点击基座方块，再点击其上方或相邻的虚影搭建资源块。右上角显示剩余可放置数量，放错时可撤销。两侧金色薄板显示目标投影。',
     tip: '先搭建最底层的虚影，再逐层向上。被遮挡的位置可以旋转视角后观察。',
-    clue: (_, {i}) => `检查第 ${Math.floor(i / 4) + 1} 层描边的位置，搭建或移除资源块。`,
+    clue: (_, {i}) => `检查第 ${Math.floor(i / 4) + 1} 层描边的位置，选择合适的基座搭建资源块。`,
     clear: '虚实相合，枘凿六合构筑完成。',
     draw: volume
   },
@@ -182,8 +188,8 @@ export const extraGames = {
   echo: {
     engine: echo, title: '黄金替罪羊', english: 'GOLDEN SCAPEGOAT', source: '崩坏：星穹铁道',
     location: '翁法罗斯 · 黄金替罪羊', tags: '轨迹复现', summary: '利用黑暗复现的脚步，点亮最后的祭坛。',
-    objective: '让黑暗停在按钮上，自己抵达祭坛。与黑暗接触，或任何一方掉下平台都会失败。',
-    rule: '最初的行动会被记录。记录归零后，黑暗按相同顺序复现脚步并停在终点。利用它压住按钮，再点亮祭坛。',
+    objective: '让黑暗停在按钮上开启道路，自己抵达祭坛。与黑暗接触，或任何一方掉下平台都会失败。',
+    rule: '最初的行动会被记录。记录归零后，黑暗按相同顺序复现脚步并停在终点。只有黑暗压住按钮时，通往祭坛的断桥才可通行。',
     tip: '记录阶段就是在为黑暗铺路。先规划它最终停下的位置，再考虑自己如何避开轨迹并抵达祭坛。',
     clue: directionClue,
     clear: '祭坛已被点亮。正如巨石被推上山顶。',

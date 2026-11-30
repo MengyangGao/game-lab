@@ -1,14 +1,16 @@
-import {bit, indices, choose, campaign, popcount} from './common.js';
+import {bit, indices, choose, campaign, shortest} from './common.js';
 
-const dr = [0, 1, 0, -1];
-const dc = [1, 0, -1, 0];
-const slash = [3, 2, 1, 0];
-const backslash = [1, 0, 3, 2];
+const dr = [0, 1, 1, 1, 0, -1, -1, -1];
+const dc = [1, 1, 0, -1, -1, -1, 0, 1];
+const trackOffset = level => level.mirrors.length * 3;
+
+export const orientation = (state, i) => (state >> (i * 3)) & 7;
+export const reflect = (direction, angle) => (angle - direction + 16) % 8;
 
 export function mirrorPositions(level, state) {
   const positions = level.mirrors.slice();
   for (const [index, track] of (level.tracks ?? []).entries()) {
-    positions[track.mirror] = track.cells[state & bit(level.mirrors.length + index) ? 1 : 0];
+    positions[track.mirror] = track.cells[state & bit(trackOffset(level) + index) ? 1 : 0];
   }
   return positions;
 }
@@ -20,26 +22,34 @@ export function trace(level, state) {
   const path = [[row, column]];
   const seen = new Set();
   const lit = new Set();
+  let receiver = !Number.isInteger(target);
+  let firstMirror = -1;
   while (true) {
     row += dr[direction];
     column += dc[direction];
     path.push([row, column]);
     if (row < 0 || row >= n || column < 0 || column >= n) break;
     const i = row * n + column;
-    const key = 4 * i + direction;
+    const key = 8 * i + direction;
     if (seen.has(key) || walls.includes(i)) break;
     seen.add(key);
     if (sensors.includes(i)) lit.add(i);
-    if (i === target) return {path, lit, won: lit.size === sensors.length};
+    if (i === target) {
+      receiver = true;
+      break;
+    }
     const mirror = positions.indexOf(i);
-    if (mirror !== -1) direction = (state & bit(mirror) ? backslash : slash)[direction];
+    if (mirror !== -1) {
+      if (firstMirror < 0) firstMirror = mirror;
+      direction = reflect(direction, orientation(state, mirror));
+    }
   }
-  return {path, lit, won: false};
+  return {path, lit, firstMirror, won: receiver && lit.size === sensors.length};
 }
 
 export function actions(level) {
   return [
-    ...level.mirrors.map((_, i) => ({type: 'rotate', i})),
+    ...level.mirrors.flatMap((_, i) => [{type: 'rotate', i, direction: -1}, {type: 'rotate', i, direction: 1}]),
     ...(level.tracks ?? []).map((_, i) => ({type: 'shift', i}))
   ];
 }
@@ -47,23 +57,25 @@ export function actions(level) {
 export function reduce(level, state, action) {
   const i = action?.i;
   if (!Number.isInteger(i) || i < 0) return state;
-  if (action?.type === 'rotate' && i < level.mirrors.length) return state ^ bit(i);
-  if (action?.type === 'shift' && i < (level.tracks ?? []).length) return state ^ bit(level.mirrors.length + i);
+  if (action?.type === 'rotate' && i < level.mirrors.length && [-1, 1].includes(action.direction)) {
+    const angle = (orientation(state, i) + action.direction + 8) % 8;
+    const mask = 7 << (i * 3);
+    return (state & ~mask) | (angle << (i * 3));
+  }
+  if (action?.type === 'shift' && i < (level.tracks ?? []).length) return state ^ bit(trackOffset(level) + i);
   return state;
 }
 
 export function solve(level, state) {
-  let best = null;
-  let distance = Infinity;
-  const count = level.mirrors.length + (level.tracks ?? []).length;
-  for (let layout = 0; layout < bit(count); layout++) {
-    const difference = state ^ layout;
-    const moves = popcount(difference);
-    if (moves >= distance || !trace(level, layout).won) continue;
-    distance = moves;
-    best = actions(level).filter(action => difference & bit(action.type === 'shift' ? level.mirrors.length + action.i : action.i));
-  }
-  return best;
+  if (trace(level, state).won) return [];
+  const focused = (level, state) => {
+    const {firstMirror} = trace(level, state);
+    return [
+      ...(firstMirror < 0 ? [] : [{type: 'rotate', i: firstMirror, direction: -1}, {type: 'rotate', i: firstMirror, direction: 1}]),
+      ...(level.tracks ?? []).map((_, i) => ({type: 'shift', i}))
+    ];
+  };
+  return shortest(level, state, {key: String, won: (level, state) => trace(level, state).won, actions: focused, reduce});
 }
 
 function candidate(rand, difficulty) {
@@ -78,7 +90,7 @@ function candidate(rand, difficulty) {
   let direction = 0;
   for (let turn = 0; turn <= 2 + difficulty; turn++) {
     const segment = [];
-    for (let step = 1; step < n + 1; step++) {
+    for (let step = 1; step < n * 2; step++) {
       const r = row + step * dr[direction];
       const c = column + step * dc[direction];
       const i = r * n + c;
@@ -86,7 +98,7 @@ function candidate(rand, difficulty) {
       segment.push(i);
     }
     if (!segment.length) return null;
-    const length = 1 + rand(segment.length);
+    const length = 1 + rand(Math.min(segment.length, n));
     for (const i of segment.slice(0, length)) {
       occupied.add(i);
       route.push(i);
@@ -95,19 +107,20 @@ function candidate(rand, difficulty) {
     row = Math.floor(end / n);
     column = end % n;
     if (turn === 2 + difficulty) break;
+    const angle = rand(8);
+    const next = reflect(direction, angle);
+    if (next === direction || next === (direction + 4) % 8) return null;
     mirrors.push(end);
-    const orientation = rand(2);
-    if (orientation) solution |= bit(turn);
-    direction = (orientation ? backslash : slash)[direction];
+    solution |= angle << (turn * 3);
+    direction = next;
   }
-  const target = route.at(-1);
   const sensorOptions = route.slice(0, -1).filter(i => !mirrors.includes(i));
-  if (sensorOptions.length < difficulty) return null;
-  const sensors = Array.from({length: difficulty}, () => sensorOptions.splice(rand(sensorOptions.length), 1)[0]);
+  if (sensorOptions.length < 1 + difficulty) return null;
+  const sensors = Array.from({length: 1 + difficulty}, () => sensorOptions.splice(rand(sensorOptions.length), 1)[0]);
   const empty = indices(n * n).filter(i => !occupied.has(i));
   const take = () => empty.splice(rand(empty.length), 1)[0];
-  for (let i = 0; i < difficulty + 1; i++) mirrors.push(take());
-  const walls = Array.from({length: 2 + difficulty * 2}, take);
+  if (difficulty) mirrors.push(take());
+  const walls = Array.from({length: 2 + difficulty}, take);
   const tracks = [];
   for (let i = 0; i < difficulty; i++) {
     const original = mirrors[i];
@@ -115,11 +128,11 @@ function candidate(rand, difficulty) {
     mirrors[i] = displaced;
     tracks.push({mirror: i, cells: [displaced, original]});
   }
-  const initial = solution ^ (bit(2 + difficulty) - 1);
-  return {n, source: [start, -1, 0], target, mirrors, walls, sensors, tracks, initial};
+  const initial = rand(1 << (mirrors.length * 3));
+  return {n, source: [start, -1, 0], target: null, mirrors, walls, sensors, tracks, initial};
 }
 
-export const generate = (seed, difficulty) => choose(seed, difficulty, [[2,2], [4,5], [5,7]], candidate, solve);
+export const generate = (seed, difficulty) => choose(seed, difficulty, [[1,3], [3,6], [5,9]], candidate, solve);
 export const won = (level, state) => trace(level, state).won;
 export const levels = () => campaign({generate}, [
   [0, 24, '初次折射'], [0, 86, '窗边微光'], [0, 298, '折返廊道'],
