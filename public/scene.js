@@ -23,6 +23,13 @@ export function sourcePoint(n, source) {
   };
 }
 
+export function bearing(n, orientation) {
+  const angle = orientation * Math.PI / 8;
+  const origin = sourcePoint(n,[0,0]);
+  const end = sourcePoint(n,[Math.sin(angle),Math.cos(angle)]);
+  return Math.atan2(end.y-origin.y,end.x-origin.x)*180/Math.PI;
+}
+
 export const position = point => `left:${point.x / VIEW_WIDTH * 100}%;top:${point.y / VIEW_HEIGHT * 100}%`;
 
 export function defs(prefix, tone = 'jade') {

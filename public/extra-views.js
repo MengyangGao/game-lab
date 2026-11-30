@@ -2,7 +2,7 @@ import * as crateEngine from './games/crate.js';
 import * as echo from './games/echo.js';
 import * as voxel from './games/voxel.js';
 import * as mosaic from './games/mosaic.js';
-import {bit, indices} from './games/common.js';
+import {bit, indices, step} from './games/common.js';
 import {atmosphere, block, crate, defs, entity, floorTiles, hit, isoPoint, person, position, sceneSvg, traveler} from './scene.js';
 
 const arrows = {up: '↑', right: '→', down: '↓', left: '←', wait: '·'};
@@ -24,7 +24,8 @@ function altar(prefix, lit) {
 function walkBoard(level, state, preview, hint, hasEcho) {
   const prefix = hasEcho ? 'omen' : 'belobog';
   const tone = hasEcho ? 'gold' : 'snow';
-  const special = [level.exit, ...(hasEcho ? [level.plate] : [])].map(i => {
+  const rescueCages = hasEcho ? [] : crateEngine.openCages(level,state);
+  const special = (hasEcho ? [level.exit,level.plate] : rescueCages.map(cage=>cage.i)).map(i => {
     const {x, y} = isoPoint(level.n, i);
     const plate = i === level.plate;
     const active = plate && state.shadow === i && state.queue?.length === level.delay;
@@ -38,7 +39,7 @@ function walkBoard(level, state, preview, hint, hasEcho) {
   const tokens = [
     ...(state.boxes ?? []).map(i => entity(level.n, i, 'crate-token', crate(prefix), '军械箱', 'data-token="crate-token"')),
     ...(hasEcho && state.queue.length >= level.delay ? [entity(level.n, state.shadow, 'echo-token', person(prefix, true), '黑暗中的自己', 'data-token="echo-token"')] : []),
-    ...(!hasEcho && state.p !== level.exit ? [entity(level.n, level.exit, 'rescue-token', traveler(prefix, true), '等待救援的希莉儿')] : []),
+    ...rescueCages.map(cage => entity(level.n,cage.i,'rescue-token',traveler(prefix,true),'等待救援的希莉儿')),
     ...(hasEcho ? [entity(level.n, level.exit, 'altar-token', altar(prefix, state.p === level.exit), '祭坛')] : []),
     entity(level.n, state.p, 'player-token', hasEcho ? person(prefix) : traveler(prefix), hasEcho ? '持火的自己' : '开拓者', 'data-token="player-token"')
   ].join('');
@@ -52,9 +53,25 @@ function walkBoard(level, state, preview, hint, hasEcho) {
   const recording = state.queue?.length < level.delay;
   const timeline = hasEcho ? `<div class="timeline"><div class="timeline-label"><span>${recording ? '黑暗记录' : state.cursor < level.delay ? '黑暗复现' : '黑暗停驻'}</span><strong>${recording ? level.delay - state.queue.length : Math.max(level.delay - state.cursor, 0)}</strong></div><ol>${indices(level.delay).map(i =>
     `<li class="${!recording && state.cursor === i ? 'current' : ''} ${!recording && state.cursor > i ? 'played' : ''}" aria-label="${directionNames[state.queue[i]] ?? '待记录'}">${arrows[state.queue[i]] ?? '·'}</li>`).join('')}</ol></div>` : '';
-  const opening = level.opening === 'right' ? isoPoint(level.n, level.exit - 1) : null;
-  const doorway = opening ? `<path d="M-11 -4L0 2L11 -4M-11 3L0 9L11 3" transform="translate(${opening.x} ${opening.y})" fill="none" stroke="#d6b777" stroke-width="2" opacity=".8"/>` : '';
-  const content = `${floorTiles(level.n, prefix)}${special}${doorway}${walls}`;
+  const doorway = rescueCages.map(cage => {
+    const opposite = {up:'down',down:'up',left:'right',right:'left'}[cage.opening];
+    const approach = step(cage.i,level.n,opposite);
+    if (approach < 0) return '';
+    const from = isoPoint(level.n,approach), to = isoPoint(level.n,cage.i);
+    return `<path d="M${from.x} ${from.y}L${to.x} ${to.y}" fill="none" stroke="#d6b777" stroke-width="2" stroke-dasharray="4 3" opacity=".8"/>`;
+  }).join('');
+  const barriers = rescueCages.map(({i,opening}) => {
+    const {x,y} = isoPoint(level.n,i);
+    const corners = [[0,-21],[39,0],[0,21],[-39,0]];
+    const entrance = {down:0,left:1,up:2,right:3}[opening];
+    const rails = corners.map(([a,b],index) => {
+      if (index === entrance) return '';
+      const [c,d] = corners[(index+1)%4];
+      return `<path d="M${a} ${b}v-37L${c} ${d-37}v37M${a} ${b-21}L${c} ${d-21}" stroke="#b7a584" stroke-width="2.3" fill="none"/>`;
+    }).join('');
+    return `<g transform="translate(${x} ${y})" class="rescue-cage">${rails}</g>`;
+  }).join('');
+  const content = `${floorTiles(level.n,prefix)}${special}${doorway}${walls}${barriers}`;
   return `<div class="walk-scene"><div class="board scene-board walk-board ${hasEcho ? 'omen-board' : 'belobog-board'}" style="--n:${level.n}" ${preview ? 'aria-hidden="true"' : 'aria-label="机关移动区域"'}>${atmosphere(prefix, hasEcho ? '#d2a959' : '#8aa6c0')}${sceneSvg(prefix, tone, content)}${floorHits}${tokens}<span class="scene-caption">${hasEcho ? '翁法罗斯 · 命运回廊' : '雅利洛-Ⅵ · 边缘通路'}</span></div>${preview ? '' : `${timeline}<div class="direction-pad">${buttons}${interaction}</div>`}</div>`;
 }
 
@@ -64,8 +81,8 @@ function scapegoatBoard(level, state, preview, hint) {
   const cells = indices(level.n * (level.rows ?? level.n)).map(i => {
     const panel = level.panels?.find(panel => panel.cells.includes(i));
     const button = level.buttons?.find(button => button.i === i);
-    const active = echo.supported(level, state, i);
-    const classes = `scapegoat-cell ${active ? 'platform' : 'gap'} ${level.solids?.includes(i) ? 'solid' : ''} ${level.ladders?.includes(i) ? 'ladder' : ''} ${level.thorns?.includes(i) ? 'thorns' : ''} ${panel ? `panel panel-${panel.color} ${active ? 'active' : ''}` : ''} ${button ? `button-${button.color} ${echo.pressed(level, state, button.color) ? 'active' : ''}` : ''} ${i === level.exit ? 'exit' : ''}`;
+    const active = echo.supported(level, state.plateState ?? state, i);
+    const classes = `scapegoat-cell ${active ? 'platform' : 'gap'} ${level.solids?.includes(i) ? 'solid' : ''} ${level.ladders?.includes(i) ? 'ladder' : ''} ${level.thorns?.includes(i) ? 'thorns' : ''} ${panel ? `panel panel-${panel.color} ${active ? 'active' : ''}` : ''} ${button ? `button-${button.color} ${echo.pressed(level, state.plateState ?? state, button.color) ? 'active' : ''}` : ''} ${i === level.exit ? 'exit' : ''}`;
     return preview ? `<span class="${classes}"></span>` : `<button type="button" class="${classes}" data-floor="${i}" aria-label="第 ${Math.floor(i / level.n) + 1} 层第 ${i % level.n + 1} 个位置"></button>`;
   }).join('');
   const token = (kind, i, content, label) => i < 0 ? '' : `<span class="side-token ${kind}" data-token="${kind}" data-position="${i}" style="--row:${Math.floor(i / level.n)};--col:${i % level.n}" role="img" aria-label="${label}">${content}</span>`;
@@ -114,7 +131,7 @@ function isometric(level, state, view = 0, preview = false, hint = null, selecte
 
 function volume(level, state, preview, hint, selected, view = 0) {
   if (preview) return `<div class="voxel-preview">${isometric(level, state, 0, true)}</div>`;
-  return `<div class="voxel-layout"><div class="voxel-inventory"><span>剩余可放置数量</span><strong>${voxel.remaining(level, state)}</strong></div><div class="voxel-model"><div class="voxel-stage voxel-3d-stage" data-hint-cube="${hint?.i ?? ''}" aria-label="拖动旋转三维场景"></div></div></div>`;
+  return `<div class="voxel-layout"><div class="voxel-inventory"><span>剩余可放置数量</span><strong>${voxel.remaining(level, state)}</strong></div><div class="voxel-model"><div class="voxel-stage voxel-3d-stage" data-hint-cube="${hint?.i ?? ''}" aria-label="拖动旋转三维场景"></div><button class="quiet camera-reset" data-command="camera">复位视角</button></div></div>`;
 }
 
 function puzzleEdge(x1, y1, x2, y2, nx, ny, sign) {
@@ -191,8 +208,8 @@ export const extraGames = {
   echo: {
     engine: echo, title: '黄金替罪羊', english: 'GOLDEN SCAPEGOAT', source: '崩坏：星穹铁道',
     location: '翁法罗斯 · 黄金替罪羊', tags: '轨迹复现', summary: '利用黑暗复现的脚步，点亮最后的祭坛。',
-    objective: '让黑暗停在按钮上开启道路，自己抵达祭坛。与黑暗接触，或任何一方掉下平台都会失败。',
-    rule: '最初的行动会被记录。记录归零后，黑暗按相同顺序复现脚步并停在终点。只有黑暗压住按钮时，通往祭坛的断桥才可通行。',
+    objective: '利用远古晶石控制器改变道路，携带圣火抵达祭坛。与黑暗接触，或任何一方掉下平台都会失败。',
+    rule: '最初的行动会被记录。记录归零后，黑暗按相同顺序复现脚步并停在终点。本体与黑暗都能触发远古晶石控制器。同色踏板会随之伸出或收回，黑暗可能改走另一条路线。',
     tip: '记录阶段就是在为黑暗铺路。先规划它最终停下的位置，再考虑自己如何避开轨迹并抵达祭坛。',
     clue: directionClue,
     clear: '祭坛已被点亮。正如巨石被推上山顶。',

@@ -47,7 +47,7 @@ export function moveActor(level, state, i, direction) {
   return path.length ? fall(level, state, path.at(-1)).at : -2;
 }
 
-export function reduce(level, state, action) {
+export function reduce(level, state, action, onPhase) {
   if (state.failed || action?.type !== 'move' || !directions.includes(action.direction)) return state;
   const playerPath = intent(level, state.p, action.direction);
   if (!playerPath.length) return state;
@@ -69,6 +69,8 @@ export function reduce(level, state, action) {
   if (!recording && touches([state.p, ...playerPath], [state.shadow, ...shadowPath])) return {...next, failed: true};
   if (active && next.p === next.shadow) return {...next, failed: true};
 
+  onPhase?.({type:'step', state:{...next}});
+
   // Resolve both falls against the same plate occupancy. Landing on or stepping
   // off a controller can retract another floor, so settle until both stop.
   while (true) {
@@ -80,6 +82,7 @@ export function reduce(level, state, action) {
     if (p.at === next.p && shadow.at === next.shadow) return next;
     next.p = p.at;
     next.shadow = shadow.at;
+    onPhase?.({type:'fall', state:{...next}});
   }
 }
 

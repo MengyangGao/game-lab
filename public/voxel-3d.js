@@ -16,6 +16,53 @@ function contains(points, [x, y]) {
   });
 }
 
+function rawProjection(point, view) {
+    const [x, y, z] = point;
+    const dx = x - .5;
+    const dy = y - .5;
+    const dz = z - .5;
+    const cy = Math.cos(view.yaw);
+    const sy = Math.sin(view.yaw);
+    const cp = Math.cos(view.pitch);
+    const sp = Math.sin(view.pitch);
+    const rx = dx * cy - dy * sy;
+    const ry = dx * sy + dy * cy;
+    const depth = ry * cp + dz * sp;
+    const perspective = clamp(5.5 / (5.5 - depth * .33), .78, 1.15);
+  return [rx * perspective, (ry * sp - dz * cp) * perspective, depth];
+}
+
+const plinth = [[-1.7,-1.7,-.51],[1.78,-1.7,-.51],[1.78,1.78,-.51],[-1.7,1.78,-.51]];
+const platePoint = (side, column, row, offset = 0) => side === 0
+  ? [column - .5, -1.65 - offset, row - .5]
+  : [-1.65 - offset, column - .5, row - .5];
+
+function framingPoints(rows) {
+  const points = [...plinth, ...plinth.map(([x,y,z]) => [x,y,z-.15])];
+  for (const side of [0,1]) for (const c of [-.12,2.12]) for (const r of [-.12,rows+.12]) {
+    points.push(platePoint(side,c,r));
+  }
+  for (const x of [-.43,1.43]) for (const y of [-.43,1.43]) for (const z of [-.43,rows-.57]) points.push([x,y,z]);
+  return points;
+}
+
+export function fitCamera(width, height, view, rows) {
+  const coords = framingPoints(rows).map(point => rawProjection(point, view));
+  const xs = coords.map(([x]) => x), ys = coords.map(([,y]) => y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const margin = Math.min(width,height) * .07;
+  const scale = Math.min((width-2*margin)/(maxX-minX), (height-2*margin)/(maxY-minY));
+  return {scale, x:width/2-(minX+maxX)/2*scale, y:height/2-(minY+maxY)/2*scale};
+}
+
+export function projectedBounds(width, height, view, rows) {
+  const frame = fitCamera(width,height,view,rows);
+  return framingPoints(rows).map(point => {
+    const [x,y] = rawProjection(point,view);
+    return [frame.x+x*frame.scale,frame.y+y*frame.scale];
+  });
+}
+
 class VoxelScene {
   constructor(root, {level, state, selected, view, hint}) {
     this.root = root;
@@ -46,20 +93,9 @@ class VoxelScene {
   }
 
   project(point) {
-    const [x, y, z] = point;
-    const dx = x - .5;
-    const dy = y - .5;
-    const dz = z - .5;
-    const cy = Math.cos(this.view.yaw);
-    const sy = Math.sin(this.view.yaw);
-    const cp = Math.cos(this.view.pitch);
-    const sp = Math.sin(this.view.pitch);
-    const rx = dx * cy - dy * sy;
-    const ry = dx * sy + dy * cy;
-    const depth = ry * cp + dz * sp;
-    const perspective = clamp(5.5 / (5.5 - depth * .33), .78, 1.15);
-    const scale = Math.min(this.width, this.height) / 4.25;
-    return [this.width / 2 + rx * scale * perspective, this.height * .59 + (ry * sp - dz * cp) * scale * perspective, depth];
+    const [x,y,depth] = rawProjection(point, this.view);
+    const {scale, x: centerX, y: centerY} = this.frame;
+    return [centerX + x * scale, centerY + y * scale, depth];
   }
 
   polygon(points, fill, stroke, width = 1.2, inset = false) {
@@ -119,9 +155,7 @@ class VoxelScene {
   plate(side) {
     const rows = this.level.count / 4;
     const output = [];
-    const point = (column, row, offset = 0) => side === 0
-      ? [column - .5, -1.65 - offset, row - .5]
-      : [-1.65 - offset, column - .5, row - .5];
+    const point = (column, row, offset) => platePoint(side,column,row,offset);
     const projected = projection(this.level, this.state)[side];
     const complete = projected === this.level.targets[side];
     output.push({points: [point(-.12,-.12), point(2.12,-.12), point(2.12,rows+.12), point(-.12,rows+.12)], fill: complete ? '#e5bd4526' : '#bc9b4308', stroke: complete ? '#fff0a5' : '#e5bd59', width: complete ? 3 : 2});
@@ -142,6 +176,7 @@ class VoxelScene {
 
   render() {
     if (!this.context) return;
+    this.frame = fitCamera(this.width,this.height,this.view,this.level.count/4);
     const context = this.context;
     context.clearRect(0, 0, this.width, this.height);
     const background = context.createRadialGradient(this.width*.5,this.height*.48,10,this.width*.5,this.height*.55,this.width*.52);
@@ -149,7 +184,6 @@ class VoxelScene {
     background.addColorStop(1, '#07131b00');
     context.fillStyle = background;
     context.fillRect(0,0,this.width,this.height);
-    const plinth = [[-1.7,-1.7,-.51],[1.78,-1.7,-.51],[1.78,1.78,-.51],[-1.7,1.78,-.51]];
     this.polygon(plinth.map(([x,y,z]) => [x,y,z-.15]), '#091d22', '#365853', 1.8);
     this.polygon(plinth, '#183730', '#779d75', 1.8, true);
     const items = [];
@@ -183,9 +217,11 @@ class VoxelScene {
 
   renderHits(faces) {
     const accessible = new Set();
-    const polygons = faces.map(({i, ghost, screen}, index) => {
+    const ordered = [...faces.filter(face => face.ghost), ...faces.filter(face => !face.ghost)];
+    const polygons = ordered.map(({i, ghost, screen}, index) => {
       const center = screen.reduce(([x, y], [a, b]) => [x + a / screen.length, y + b / screen.length], [0, 0]);
-      const visible = !faces.slice(index + 1).some(face => face.i !== i && contains(face.screen, center));
+      const samples = [center, ...screen.map(([x,y]) => [(x+center[0])/2,(y+center[1])/2])];
+      const visible = samples.some(sample => !ordered.slice(index + 1).some(face => face.i !== i && contains(face.screen, sample)));
       const tabbable = visible && !accessible.has(i);
       if (tabbable) accessible.add(i);
       const points = screen.map(point => point.map(value => value.toFixed(2)).join(',')).join(' ');
@@ -199,6 +235,7 @@ class VoxelScene {
   destroy() {
     this.observer?.disconnect();
     clearTimeout(this.freshTimer);
+    if (this.frameRequest) cancelAnimationFrame(this.frameRequest);
   }
 
   bind() {
@@ -218,7 +255,10 @@ class VoxelScene {
       this.view.pitch = clamp(this.view.pitch + (event.clientY - this.drag.lastY) * .005, .35, 1.12);
       this.drag.lastX = event.clientX;
       this.drag.lastY = event.clientY;
-      this.render();
+      if (!this.frameRequest) this.frameRequest = requestAnimationFrame(() => {
+        this.frameRequest = null;
+        this.render();
+      });
       event.preventDefault();
     });
     const finish = event => {

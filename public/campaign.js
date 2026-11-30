@@ -30,8 +30,8 @@ export const campaign = {
     {"n":6,"exit":29,"opening":"right","walls":[23,35,8,20,4,1,2],"initial":{"p":19,"boxes":[11,12,28],"rescued":false},"seed":37,"difficulty":1,"par":7,"title":"借道","id":"5"},
     {"n":6,"exit":29,"opening":"right","walls":[23,35,6,4,9,1,10],"initial":{"p":2,"boxes":[16,28,32],"rescued":false},"seed":94,"difficulty":1,"par":7,"title":"仓库尽头","id":"6"},
     {"n":6,"exit":29,"opening":"right","walls":[23,35,21,24,13,9,12,19,15],"initial":{"p":4,"boxes":[10,11,16,28],"rescued":false},"seed":19,"difficulty":2,"par":11,"title":"转身的空间","id":"7"},
-    {"n":6,"exit":29,"opening":"right","walls":[23,35,20,10,11,25,9,0,1],"initial":{"p":5,"boxes":[16,18,26,28],"rescued":false},"seed":49,"difficulty":2,"par":10,"title":"暗门","id":"8"},
-    {"n":6,"exit":29,"opening":"right","walls":[23,35,19,18,25,17,15,21,30],"initial":{"p":32,"boxes":[6,10,28,33],"rescued":false},"seed":76,"difficulty":2,"par":10,"title":"最后一扇窗","id":"9"}
+    {"n":6,"exit":29,"opening":"right","walls":[0,1,2,4,5,6,11,12,13,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35],"initial":{"p":7,"boxes":[9],"freed":0,"rescued":false},"seed":49,"difficulty":2,"par":6,"title":"暗门","id":"8","cages":[{"i":8,"opening":"right"},{"i":10,"opening":"right"}]},
+    {"n":6,"exit":29,"opening":"right","walls":[0,1,2,3,4,5,6,7,8,9,10,11,12,16,17,18,24,25,29,30,31,32,33,34,35],"initial":{"p":19,"boxes":[21],"freed":0,"rescued":false},"seed":76,"difficulty":2,"par":6,"title":"最后一扇窗","id":"9","cages":[{"i":20,"opening":"right"},{"i":15,"opening":"up"},{"i":28,"opening":"down"}]}
   ],
   voxel: [
     {"count":8,"initial":23,"capacity":2,"targets":[7,15],"seed":7,"difficulty":0,"par":1,"title":"一枚方块","id":"1"},

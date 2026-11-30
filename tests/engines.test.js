@@ -5,6 +5,7 @@ import * as relay from '../public/games/switch.js';
 import * as crate from '../public/games/crate.js';
 import * as echo from '../public/games/echo.js';
 import * as voxel from '../public/games/voxel.js';
+import {projectedBounds} from '../public/voxel-3d.js';
 import * as mosaic from '../public/games/mosaic.js';
 import {extraGames} from '../public/extra-views.js';
 import {campaign as snapshot} from '../public/campaign.js';
@@ -269,4 +270,44 @@ test('same-tick exchange is contact, following behind is not', () => {
   const following = {p:1,shadow:0,queue:['right'],cursor:0,failed:false};
   const next = echo.reduce(level,following,right);
   assert.deepEqual([next.p,next.shadow,next.failed],[2,1,false]);
+});
+
+test('camera frames both plates across orbit and canvas sizes', () => {
+  for (const rows of [2,3]) for (const [w,h] of [[300,277],[500,460],[520,300]]) {
+    for (const pitch of [.35,.65,1.12]) for (let turn = 0; turn < 360; turn += 3) {
+      const view = {pitch,yaw:turn*Math.PI/180};
+      for (const [x,y] of projectedBounds(w,h,view,rows)) {
+        assert.ok(x >= 10 && x <= w-10 && y >= 10 && y <= h-10);
+      }
+    }
+  }
+});
+
+test('rescue opens its cage tile without ending a multi-cage level', () => {
+  const level = {n:4,walls:[],cages:[{i:1,opening:'right'},{i:2,opening:'right'}]};
+  const start = {p:0,boxes:[],freed:0,rescued:false};
+  const right = {type:'move',direction:'right'};
+  assert.equal(crate.reduce(level,start,right),start);
+  const freed = crate.reduce(level,start,{type:'interact',i:1});
+  assert.equal(crate.won(level,freed),false);
+  const crossed = crate.reduce(level,freed,right);
+  assert.equal(crossed.p,1);
+  assert.equal(crate.won(level,crate.reduce(level,crossed,{type:'interact',i:2})),true);
+});
+
+test('dye spreading follows the connected route around a hole', () => {
+  const level = {n:3,rows:3};
+  assert.equal(flood.regionDepths(level,'0x00x0000',0).get(2),6);
+});
+
+test('echo emits position before falling so plate contact can be shown in order', () => {
+  const level = snapshot.echo[2];
+  let state = level.initial;
+  let stages;
+  for (let move = 0; move < 5; move++) {
+    stages = [];
+    state = echo.reduce(level,state,{type:'move',direction:'right'},step=>stages.push(step));
+  }
+  assert.deepEqual(stages.map(step=>step.type),['step','fall']);
+  assert.deepEqual(stages.map(step=>step.state.p),[5,11]);
 });

@@ -20,20 +20,19 @@ function adjacent(level) {
   return result;
 }
 
-export function regionAt(level, state, start) {
-  if (!Number.isInteger(start) || start < 0 || start >= state.length || state[start] === 'x') return new Set();
-  const region = new Set([start]);
-  const queue = [start];
+export function regionDepths(level,state,start) {
+  if (!Number.isInteger(start) || start < 0 || start >= state.length || state[start] === 'x') return new Map();
+  const depths = new Map([[start,0]]);
   const neighbors = adjacent(level);
-  for (let index = 0; index < queue.length; index++) {
-    for (const next of neighbors[queue[index]]) {
-      if (region.has(next) || state[next] !== state[start]) continue;
-      region.add(next);
-      queue.push(next);
+  for (const [position,distance] of depths) {
+    for (const next of neighbors[position]) {
+      if (!depths.has(next) && state[next] === state[start]) depths.set(next,distance+1);
     }
   }
-  return region;
+  return depths;
 }
+
+export const regionAt = (level,state,start) => new Set(regionDepths(level,state,start).keys());
 
 export const won = (level, state) => [...state].every(color => color === 'x' || Number(color) === level.target);
 
@@ -43,15 +42,15 @@ function components(level, state) {
   const visited = new Set();
   for (const start of indices(state.length)) {
     if (state[start] === 'x' || visited.has(start)) continue;
-    const cells = regionAt(level, state, start);
-    for (const i of cells) visited.add(i);
+    const cells = regionDepths(level, state, start);
+    for (const i of cells.keys()) visited.add(i);
     const borders = new Set();
-    for (const i of cells) {
+    for (const i of cells.keys()) {
       for (const next of neighbors[i]) {
         if (!cells.has(next) && state[next] !== 'x') borders.add(Number(state[next]));
       }
     }
-    result.push({start, cells, borders});
+    result.push({start, cells:[...cells.keys()], borders});
   }
   return result;
 }

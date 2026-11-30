@@ -1,5 +1,6 @@
-import {isoPoint, VIEW_HEIGHT, VIEW_WIDTH} from './scene.js';
-import {mirrorPositions} from './games/mirror.js';
+import {bearing, isoPoint, VIEW_HEIGHT, VIEW_WIDTH} from './scene.js';
+import {regionDepths} from './games/flood.js';
+import {mirrorPositions, orientation} from './games/mirror.js';
 
 const ease = 'cubic-bezier(.22,.76,.28,1)';
 
@@ -71,8 +72,11 @@ export function playMotion(root, level, before, after, action) {
   };
   switch (action.type) {
     case 'rotate': {
+      const prior = bearing(level.n,orientation(before,action.i));
+      const current = bearing(level.n,orientation(after,action.i));
+      const delta = ((prior-current+270)%180)-90;
       animate(`[data-mirror-index="${action.i}"] .mirror-rotor`, [
-        {rotate: `${-action.direction * 22.5}deg`, filter: 'brightness(1.5)'},
+        {rotate: `${delta}deg`, filter: 'brightness(1.5)'},
         {rotate: '0deg', filter: 'brightness(1)'}
       ], 280);
       animate('.beam-core', [{opacity: .25}, {opacity: 1}], 400, 130);
@@ -97,17 +101,21 @@ export function playMotion(root, level, before, after, action) {
     case 'fire': {
       animate('.beam-core', [{strokeDashoffset: '1'}, {strokeDashoffset: '0'}], 650);
       animate('.beam-halo', [{opacity: 0}, {opacity: .25}], 650);
+      for (const target of root.querySelectorAll('[data-beam-hit]')) {
+        target.animate([{opacity:.22,filter:'brightness(.7)'},{opacity:1,filter:'brightness(2.1)'},{opacity:1,filter:'none'}],
+          {duration:160,delay:540*Number(target.dataset.beamHit),fill:'backwards'});
+      }
       break;
     }
     case 'paint': {
       const tiles = root.querySelectorAll('.pigment .cell');
-      const limit = level.n;
+      const depths = regionDepths(level,before,action.i);
       after.split('').forEach((color, i) => {
         if (color === before[i]) return;
         const old = document.createElement('i');
         old.className = `paint-before c${before[i]}`;
         tiles[i].append(old);
-        const delay = 45 * (Math.abs(i % limit - action.i % limit) + Math.abs(Math.floor(i / limit) - Math.floor(action.i / limit)));
+        const delay = 45 * (depths.get(i) ?? 0);
         const animation = old.animate([
           {opacity: 1, clipPath: 'inset(0% round 5px)'},
           {opacity: .1, clipPath: 'inset(44% round 45%)'}
@@ -117,8 +125,13 @@ export function playMotion(root, level, before, after, action) {
       break;
     }
     case 'move': {
-      slide('[data-token="player-token"]', before.p, after.p, 235);
-      if (after.shadow !== undefined) slide('[data-token="echo-token"]', before.shadow, after.shadow, 270);
+      slide('[data-token="player-token"]', before.p, after.p, action.duration ?? 235);
+      if (after.shadow !== undefined) {
+        slide('[data-token="echo-token"]', before.shadow, after.shadow, action.duration ?? 270);
+        if (before.queue.length < level.delay && after.queue.length === level.delay) {
+          animate('[data-token="echo-token"]',[{opacity:0,scale:'.8'},{opacity:1,scale:'1'}],150);
+        }
+      }
       const pushed = before.boxes?.find(i => !after.boxes.includes(i));
       const moved = after.boxes?.find(i => !before.boxes.includes(i));
       if (pushed !== undefined) {
@@ -167,10 +180,11 @@ export function connectGestures(root, {place, move, turn}) {
     if (!event.isPrimary || event.button !== 0) return;
     const piece = event.target.closest('[data-piece]');
     const moveButton = event.target.closest('[data-move]:not(:disabled)');
+    const emitter = event.target.closest('[data-command=fire]:not(:disabled)');
     const board = piece?.closest('.jigsaw-shell') ?? piece?.closest('.picture') ??
       event.target.closest('.workbench .walk-board, .workbench .scapegoat-board');
-    if (!board && !moveButton) return;
-    gesture = {id: event.pointerId, x: event.clientX, y: event.clientY, board, piece, moveButton};
+    if (!board && !moveButton && !emitter) return;
+    gesture = {id: event.pointerId, x: event.clientX, y: event.clientY, board, piece, moveButton, emitter};
   });
 
   root.addEventListener('pointermove', event => {
@@ -187,18 +201,27 @@ export function connectGestures(root, {place, move, turn}) {
       ghost.style.width = `${rect.width}px`;
       ghost.style.height = `${rect.height}px`;
       document.body.append(ghost);
+      gesture.offsetX = gesture.x - rect.left;
+      gesture.offsetY = gesture.y - rect.top;
+      ghost.style.transform = 'none';
       tile.classList.add('drag-source');
       gesture.ghost = ghost;
     }
-    gesture.ghost.style.left = `${event.clientX}px`;
-    gesture.ghost.style.top = `${event.clientY}px`;
+    gesture.ghost.style.left = `${event.clientX - gesture.offsetX}px`;
+    gesture.ghost.style.top = `${event.clientY - gesture.offsetY}px`;
   });
 
   globalThis.addEventListener?.('pointerup', event => {
     if (!gesture || event.pointerId !== gesture.id) return;
-    const {piece, ghost, board, x, y, moveButton} = gesture;
+    const {piece, ghost, board, x, y, moveButton, emitter} = gesture;
     finish();
     const target = document.elementFromPoint(event.clientX, event.clientY);
+    if (emitter) {
+      if (target?.closest('[data-command=fire]') === emitter &&
+          Math.hypot(event.clientX-x,event.clientY-y) < 18) emitter.click();
+      compatibilityClick = {hash:location.hash,until:Date.now()+180};
+      return;
+    }
     if (moveButton) {
       compatibilityClick = {hash: location.hash, until: Date.now() + 180};
       if (target?.closest('[data-move]') === moveButton && Math.hypot(event.clientX - x, event.clientY - y) < 18) {

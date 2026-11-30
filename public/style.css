@@ -444,7 +444,7 @@ select { justify-content: start; color-scheme: dark; }
 .jigsaw-tray h3 { position: relative; margin-bottom: 14px; color: #e2cea0; text-align: center; font-family: var(--serif); font-size: 15px; font-weight: 500; letter-spacing: .12em; }
 .jigsaw-tray > div { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; max-height: 405px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #887054 #151326; }
 .jigsaw-tray .jigsaw-piece { position: relative; background: #17315a; }
-.jigsaw-tray .jigsaw-piece .jigsaw-art image { opacity: .12; }
+.jigsaw-tray .jigsaw-piece .jigsaw-art image { opacity: 1; }
 .jigsaw-tray .jigsaw-piece:hover .jigsaw-art image, .jigsaw-tray .jigsaw-piece.selected .jigsaw-art image { opacity: 1; }
 .jigsaw-tray .jigsaw-piece.selected { outline: 2px solid #e7e2cf; outline-offset: -2px; }
 .collect-pieces { position: relative; display: flex; align-items: center; gap: 7px; margin: 14px auto 0; padding: 7px 10px; border: 0; color: #d6cfba; background: transparent; font-size: 11px; }
@@ -466,8 +466,8 @@ select { justify-content: start; color-scheme: dark; }
 .switches .cell:hover { filter: brightness(1.18); }
 
 /* Completion */
-.clear-overlay { position: absolute; inset: 0; z-index: 15; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 25px; text-align: center; background: radial-gradient(ellipse at center, #173b3ae8, #08131bf5 68%); backdrop-filter: blur(7px); animation: clear-reveal .55s ease both; }
-.clear-overlay::before, .clear-overlay::after { content: ""; position: absolute; width: 240px; height: 240px; border: 1px solid #b7d9ba1f; transform: rotate(45deg); animation: clear-ring 18s linear infinite; }
+.clear-overlay { position: relative; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:14px; padding:12px; border-block-start:1px solid #779d7540; background:#11242a; animation:clear-reveal .24s .42s ease both; }
+.clear-overlay::before, .clear-overlay::after { display:none; content: ""; position: absolute; width: 240px; height: 240px; border: 1px solid #b7d9ba1f; transform: rotate(45deg); animation: clear-ring 18s linear infinite; }
 .clear-overlay::after { width: 310px; height: 310px; border-color: #b7d9ba0d; animation-direction: reverse; }
 .clear-sigil { position: relative; z-index: 1; display: grid; place-items: center; width: 68px; height: 68px; margin-bottom: 22px; border: 1px solid #d9d7a2; transform: rotate(45deg); background: #b9d9b611; box-shadow: 0 0 35px #9ed8b233, inset 0 0 20px #d8e8bb11; }
 .clear-sigil i { position: absolute; inset: 7px; border: 1px solid #d9d7a266; }
@@ -652,3 +652,11 @@ dialog::backdrop { background: #030912c9; backdrop-filter: blur(5px); }
 .optical-select { display:flex; flex-wrap:wrap; gap:5px; justify-content:center; padding:0 8px 9px; }
 .optical-select .quiet { min-width:40px; min-height:40px; padding:4px; }
 .optical-select [aria-pressed=true] { border-color:#dcc083; color:#f2deac; background:#343a27; }
+
+.clear-overlay .clear-sigil { display:none; }
+.clear-overlay h2 { margin:0; font-size:1.15rem; }
+.clear-overlay .primary { min-width:auto; margin:0; }
+.camera-reset { margin-top:6px; }
+.optical-select .primary { min-height:40px; }
+.scapegoat-board.denied { animation:echo-denial .22s ease-out; }
+@keyframes echo-denial { 40% { box-shadow:inset 0 0 0 2px #b6744b; } }

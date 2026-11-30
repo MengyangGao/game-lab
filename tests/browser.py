@@ -126,6 +126,10 @@ def solve_by_controls(page, game, level, plan, cdp=None):
         else:
             raise AssertionError(action)
         expect(page.locator(".stats"), f"{page.url} action {cursor}: {action}").to_contain_text(re.compile(rf"(?<!\d){cursor} 步"))
+        expect(page.locator(".workbench")).to_have_attribute("aria-busy", "false")
+    if game == "mirror":
+        expect(page.locator(".clear-overlay")).to_have_count(0)
+        press('[data-command="fire"]')
     expect(page.locator(".clear-overlay")).to_be_visible()
 
 
@@ -148,6 +152,7 @@ with sync_playwright() as playwright:
     desktop = browser.new_context(viewport={"width": 1440, "height": 1000})
     page = desktop.new_page()
     page.set_default_timeout(7500)
+    page.set_default_navigation_timeout(40000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(URL)
@@ -161,13 +166,16 @@ with sync_playwright() as playwright:
     screenshots(page, "desktop-home")
 
     for game in GAMES:
+        print('Browser interaction:', game, flush=True)
         page.goto(f"{URL}#{game}/1")
         expect(page.locator(".level-grid a[aria-current]")).to_have_attribute("href", f"#{game}/1")
         expect(page.locator(".level-grid a")).to_have_count(9)
         expect(page.locator(".stats")).to_contain_text("0 步")
         screenshots(page, f"desktop-{game}", page.locator(".workbench"))
         if game == "mirror":
-            expect(page.locator(".beam.fired")).to_be_visible()
+            expect(page.locator(".beam.fired")).to_have_count(0)
+            page.get_by_role("button",name="激发",exact=True).click()
+            expect(page.locator(".feedback")).to_contain_text("未能同时击破")
             expect(page.locator(".stats")).to_contain_text("0 步")
         page.get_by_role("button", name="玩法提示", exact=True).click()
         expect(page.locator(".feedback")).not_to_be_empty()
@@ -182,8 +190,13 @@ with sync_playwright() as playwright:
         for _ in range(16):
             if page.locator(".clear-overlay").count():
                 break
+            if game == "mirror" and page.get_by_role("button", name="玩法提示", exact=True).is_disabled():
+                page.get_by_role("button",name="激发",exact=True).click()
+                expect(page.locator(".clear-overlay")).to_be_visible()
+                break
             for text in ["玩法提示", "标出位置", "执行提示"]:
                 page.get_by_role("button", name=text, exact=True).click()
+            expect(page.locator(".workbench")).to_have_attribute("aria-busy","false")
         expect(page.get_by_text("挑战成功", exact=True)).to_be_visible()
         expect(page.locator(".level-grid a").first).to_have_attribute("aria-label", re.compile(r"1\..*，已完成"))
         page.get_by_role("button", name="重置").click()
@@ -300,6 +313,7 @@ with sync_playwright() as playwright:
     mobile = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=browser_type != "firefox")
     phone = mobile.new_page()
     phone.set_default_timeout(7500)
+    phone.set_default_navigation_timeout(40000)
     phone.goto(URL)
     expect(phone.locator(".card")).to_have_count(7)
     screenshots(phone, "mobile-home")
@@ -345,6 +359,10 @@ with sync_playwright() as playwright:
         phone.goto(f"{URL}#{game}/2")
         for _ in range(16):
             if phone.locator(".clear-overlay").count():
+                break
+            if game == "mirror" and phone.get_by_role("button", name="玩法提示", exact=True).is_disabled():
+                phone.get_by_role("button",name="激发",exact=True).tap()
+                expect(phone.locator(".clear-overlay")).to_be_visible()
                 break
             for text in ["玩法提示", "标出位置", "执行提示"]:
                 phone.get_by_role("button", name=text, exact=True).click()

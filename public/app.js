@@ -93,41 +93,42 @@ function route() {
   const identity = random ? `${tier}/${code}` : level.id;
   const record = data.sessions[slot];
   const history = record?.identity === identity && Array.isArray(record.history) ? record.history : [];
-  current = {id, game, level, slot, identity, history, random};
+  current = {id, game, level, slot, identity, history, random, fired: record?.identity === identity && record.fired === true};
   data.last = random ? `#${id}/random/${identity}` : `#${id}/${level.id}`;
   save();
   play();
   app.querySelector('h1').focus();
 }
 
-function play(refocus, announcement) {
+function play(refocus, announcement, displayState) {
   voxelScene?.destroy();
   voxelScene = null;
   const {id, game, level, history, random, slot} = current;
-  const state = history.at(-1) ?? level.initial;
+  const state = displayState ?? history.at(-1) ?? level.initial;
   const moves = history.length;
-  const solved = game.engine.won(level, state);
+  const aligned = !displayState && game.engine.won(level, state);
+  const solved = aligned && (id !== 'mirror' || current.fired);
   const hintText = hint === 1 ? game.tip : hint === 2
     ? (hintAction ? game.clue(level, hintAction) : '当前局面已无法抵达目标。可以撤销几步，或重置后重新尝试。') : '';
   const next = random ? `#${id}/random/${level.difficulty}/${seed()}` : Number(level.id) < campaign[id].length ? `#${id}/${Number(level.id) + 1}` : `#${id}/random/0/${seed()}`;
   const [filled, all] = id === 'flood' ? game.engine.coverage(level, state) : [];
   const remaining = (level.limit ?? level.par + 1) - moves;
   const limited = id === 'flood';
-  const unsolvable = !solved && !state.failed && ((id === 'echo' && state.queue.length === level.delay) || id === 'voxel') && game.engine.solve(level, state) === null;
+  const unsolvable = !displayState && !solved && !state.failed && ((id === 'echo' && state.queue.length === level.delay) || id === 'voxel') && game.engine.solve(level, state) === null;
   const failed = state.failed || unsolvable || (limited && remaining <= 0 && !solved);
   const failure = unsolvable ? '当前局面已无法完成。撤销一步，或重置后重新规划。' : state.failed ? (state.p < 0 || state.shadow < 0 ? '有一方掉下了平台。撤销一步，重新规划路线。' : '你触碰了黑暗。撤销一步，错开两条轨迹后再试。') : '步数已用尽。撤销一步调整染色顺序，或重置后再试。';
   const best = Number.isInteger(data.best[slot]) ? data.best[slot] : '—';
   const clear = solved ? `<div class="clear-overlay"><div class="clear-sigil"><i></i><b>✓</b></div><h2>挑战成功</h2><a class="primary" href="${next}">${random ? '新的挑战' : Number(level.id) < campaign[id].length ? '下一关' : '继续挑战'}<b>→</b></a></div>` : '';
   app.innerHTML = `<div class="game-nav"><a href="#">${icon('levels')}返回</a></div>
-  <div class="workbench ${id}">
+  <div class="workbench ${id}" aria-busy="${Boolean(current.turn || current.firing)}">
     <section class="play-panel ${solved ? 'cleared' : failed ? 'failed' : ''}" aria-labelledby="game-title">
       <div class="game-heading"><h1 id="game-title" tabindex="-1">${game.title}<small>${random ? '随机关卡' : `${level.id} · ${level.title}`}</small></h1><div class="heading-actions"><span class="difficulty-badge">${difficulties[level.difficulty]}</span><button class="rules-button" data-command="help" aria-label="玩法说明">?</button></div></div>
-      <div class="board-area"><div class="board-content">${game.draw(level, state, false, hint > 1 ? hintAction : null, selected, modelView)}</div>${clear}<span class="corner-mark top-left"></span><span class="corner-mark top-right"></span><span class="corner-mark bottom-left"></span><span class="corner-mark bottom-right"></span></div>
+      <div class="board-area"><div class="board-content">${game.draw(level, state, false, hint > 1 ? hintAction : null, selected, modelView, current.fired || current.firing)}</div>${clear}<span class="corner-mark top-left"></span><span class="corner-mark top-right"></span><span class="corner-mark bottom-left"></span><span class="corner-mark bottom-right"></span></div>
       <div class="play-status"><div class="stats"><span><strong>${moves}</strong> 步</span>${Number.isInteger(data.best[slot]) ? `<i></i><span>最佳 <strong>${best}</strong></span>` : ''}${limited ? `<i></i><span>剩余 <strong>${Math.max(remaining, 0)}</strong></span><i></i><span>目标 <strong>${filled}/${all}</strong></span>` : ''}</div></div>
       <div class="controls">
         <button class="quiet" data-command="undo" ${moves ? '' : 'disabled'}>${icon('undo')}撤销</button>
         <button class="quiet" data-command="reset" ${moves ? '' : 'disabled'}>${icon('reset')}重置</button>
-        <button class="quiet hint-button" data-command="hint" ${solved || failed || (hint === 2 && !hintAction) ? 'disabled' : ''}>${icon('hint')}${['玩法提示', '标出位置', hintAction ? '执行提示' : '无可用提示'][hint]}</button>
+        <button class="quiet hint-button" data-command="hint" ${current.turn || current.firing || aligned || failed || (hint === 2 && !hintAction) ? 'disabled' : ''}>${icon('hint')}${['玩法提示', '标出位置', hintAction ? '执行提示' : '无可用提示'][hint]}</button>
       </div>
       <div class="feedback" role="status">${failed ? failure : hintText || announcement || (solved ? '机关已完成，进度与最佳记录已保存。' : '')}</div>
     </section>
@@ -151,26 +152,67 @@ function play(refocus, announcement) {
 function update(action, refocus) {
   const {id, game, level, history, slot, identity, random} = current;
   const state = history.at(-1) ?? level.initial;
+  const animated = !data.preferences.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (current.turn || current.firing) {
+    if (action === 'undo' || action === 'reset') {
+      current.turn = null;
+      current.firing = false;
+    } else {
+      if (current.turn && action?.type === 'move') current.turn.queued = {action, refocus};
+      return;
+    }
+  }
+  const phases = [];
   if (action === 'undo') history.pop();
   else if (action === 'reset') history.length = 0;
   else {
-    if (state.failed || game.engine.won(level, state) || (id === 'flood' && history.length >= (level.limit ?? level.par + 1))) return;
-    const next = game.engine.reduce(level, state, action);
+    if (state.failed || (game.engine.won(level, state) && (id !== 'mirror' || current.fired)) || (id === 'flood' && history.length >= (level.limit ?? level.par + 1))) return;
+    const next = game.engine.reduce(level, state, action, id === 'echo' && animated ? phase => phases.push(phase) : undefined);
     if (next === state) {
       if (id === 'mosaic' && action.type === 'place') play(refocus, '这块碎片与缺口不匹配。');
-      if (game.movement) play(refocus, '这个方向无法移动。换个方向，或先绕到箱子的另一侧。');
+      if (game.movement) {
+        play(refocus, id === 'echo' ? '这个方向走不通，脚步未被记录。' : '这个方向无法移动。换个方向，或先绕到箱子的另一侧。');
+        if (id === 'echo') app.querySelector('.scapegoat-board')?.classList.add('denied');
+      }
       if (current.id === 'flood') play(refocus, '这片画格已经是所选颜色，请选择其他颜色或画格。');
       return;
     }
     history.push(next);
-    if (!random && game.engine.won(level, next)) data.best[slot] = Math.min(data.best[slot] ?? Infinity, history.length);
+    if (!random && id !== 'mirror' && game.engine.won(level, next)) data.best[slot] = Math.min(data.best[slot] ?? Infinity, history.length);
   }
   if (action === 'undo' || action === 'reset' || action.type === 'cube' || action.type === 'collect') selected = null;
+  current.fired = false;
   data.sessions[slot] = {identity, history};
   hint = 0;
   hintAction = null;
   save();
   if (id === 'voxel' && action.type === 'cube') modelView.lastPlacement = {i: action.i, time: globalThis.performance?.now() ?? 0};
+  if (phases.length) {
+    const turn = {};
+    const session = current;
+    session.turn = turn;
+    const finalState = history.at(-1);
+    let previous = state;
+    if (phases.at(-1).state.p !== finalState.p || phases.at(-1).state.shadow !== finalState.shadow) {
+      phases.push({type:'fall',state:finalState});
+    }
+    const advance = () => {
+      if (current !== session || session.turn !== turn) return;
+      const phase = phases.shift();
+      if (phase) {
+        play(refocus, '', {...phase.state, plateState:previous});
+        playMotion(app,level,previous,phase.state,{type:'move', duration: phase.type === 'step' ? 150 : 185});
+        previous = phase.state;
+        setTimeout(advance,phase.type === 'step' ? 150 : 185);
+      } else {
+        session.turn = null;
+        play(refocus);
+        if (turn.queued) update(turn.queued.action,turn.queued.refocus);
+      }
+    };
+    advance();
+    return;
+  }
   play(refocus, action === 'undo' ? '已撤销上一步。' : action === 'reset' ? '机关已恢复到初始状态。' : '');
   const motionAction = typeof action === 'object' ? action : action === 'undo' ? inferUndoAction(id, level, state, history.at(-1) ?? level.initial) : null;
   if (motionAction && !data.preferences.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -191,8 +233,10 @@ connectGestures(app, {
     if (!current?.game.movement) return;
     const {level, history} = current;
     const {p} = history.at(-1) ?? level.initial;
-    if (current.id === 'crate' && input === level.exit && current.game.engine.actions(level, history.at(-1) ?? level.initial).some(action => action.type === 'interact')) {
-      return update({type: 'interact'});
+    if (current.id === 'crate' && Number.isInteger(input)) {
+      const rescue = current.game.engine.actions(level,history.at(-1) ?? level.initial)
+        .find(action => action.type === 'interact' && input === (action.i ?? level.exit));
+      if (rescue) return update(rescue);
     }
     const direction = typeof input === 'string' ? input : directions.find(key => step(p, level.n, key) === input);
     if (direction) update({type: 'move', direction});
@@ -216,6 +260,8 @@ app.addEventListener('click', event => {
     return;
   }
   if (event.target.closest('.voxel-3d-stage')?.dataset.dragged) return;
+  if ((current.turn || current.firing) && button.dataset.move === undefined &&
+      !['undo','reset'].includes(button.dataset.command)) return;
   const {cell, color, command, cube, move, piece, shift, base, rotate, direction, interact, mirror, pickMirror, collect} = button.dataset;
   if (collect !== undefined) return update({type: 'collect'}, '[data-collect]');
   if ((mirror !== undefined || pickMirror !== undefined) && current.id === 'mirror') {
@@ -248,6 +294,36 @@ app.addEventListener('click', event => {
   if (color !== undefined) {
     selected = Number(color);
     return play(`[data-color="${color}"]`, `已选择颜料，点击画框中的格子开始染色。`);
+  }
+  if (command === 'camera' && current.id === 'voxel') {
+    modelView.yaw = .95;
+    modelView.pitch = .65;
+    return play('[data-command="camera"]');
+  }
+  if (command === 'fire' && current.id === 'mirror') {
+    const session = current;
+    if (session.firing || session.fired) return;
+    const {level, game, history, slot, identity, random} = session;
+    const state = history.at(-1) ?? level.initial;
+    const animation = !data.preferences.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const shot = {};
+    session.firing = shot;
+    hint = 0;
+    hintAction = null;
+    const finish = () => {
+      if (current !== session || session.firing !== shot) return;
+      session.firing = false;
+      session.fired = game.engine.won(level,state);
+      if (session.fired && !random) data.best[slot] = Math.min(data.best[slot] ?? Infinity,history.length);
+      data.sessions[slot] = {identity,history,fired:session.fired};
+      save();
+      play('[data-command="fire"]', session.fired ? '' : '未能同时击破全部灯笼，调整承接器后再次激发。');
+    };
+    if (!animation) return finish();
+    play('[data-command="fire"]');
+    playMotion(app,level,state,state,{type:'fire'});
+    setTimeout(finish,710);
+    return;
   }
   if (command === 'help') {
     const objective = typeof current.game.objective === 'function' ? current.game.objective(current.level) : current.game.objective;

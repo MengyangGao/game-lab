@@ -56,6 +56,10 @@ for (const id of ['mirror', 'flood', 'relay', 'crate', 'echo', 'voxel', 'mosaic'
   check(app.innerHTML.includes('1</strong> 步'), `resume: ${id}`);
   command('undo');
   for (let i = 0; i < 16 && !app.innerHTML.includes('挑战成功'); i++) {
+    if (id === 'mirror' && app.innerHTML.includes('data-command="hint" disabled')) {
+      command('fire');
+      continue;
+    }
     command('hint');
     command('hint');
     command('hint');
