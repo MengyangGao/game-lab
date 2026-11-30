@@ -16,22 +16,24 @@ function opticalDevice(level, i, state, mirrorIndex, prefix) {
   const {x, y} = isoPoint(level.n, i);
   const angle = mirror.orientation(state, mirrorIndex);
   return `<g class="mirror-assembly" data-mirror-index="${mirrorIndex}" transform="translate(${x} ${y}) scale(.78)" filter="url(#${prefix}-shadow)">
-    <ellipse cx="0" cy="4" rx="34" ry="15" fill="#071019" opacity=".6"/>
-    <ellipse cx="0" cy="-1" rx="29" ry="14" fill="url(#${prefix}-metal)" stroke="#c2c7a766" stroke-width="2"/>
-    <ellipse cx="0" cy="-5" rx="20" ry="9" fill="#142b32" stroke="#b6a87b" stroke-width="2"/>
-    <path d="M-17-8-12-63M17-8 12-63" stroke="url(#${prefix}-brass)" stroke-width="6"/>
-    <g class="mirror-rotor" transform="rotate(${bearing(level.n,angle)} 0 -53)">
-      <path d="M-38-64H38V-42H-38Z" fill="url(#${prefix}-silver)" stroke="#d9e7ce" stroke-width="2"/>
-      <path d="M-29-55H29" stroke="#f0ffff" stroke-opacity=".62" stroke-width="3"/>
+    <ellipse cx="0" cy="4" rx="30" ry="13" fill="#071019" opacity=".6"/>
+    <ellipse cx="0" cy="-1" rx="27" ry="13" fill="url(#${prefix}-metal)" stroke="#c2c7a766" stroke-width="2"/>
+    <ellipse cx="0" cy="-5" rx="19" ry="8" fill="#142b32" stroke="#b6a87b" stroke-width="2"/>
+    <path d="M-12-7-9-36M12-7 9-36" stroke="url(#${prefix}-brass)" stroke-width="5"/>
+    <ellipse cx="0" cy="-40" rx="24" ry="13" fill="#183a35" stroke="#c3d7a1" stroke-width="2"/>
+    <ellipse cx="0" cy="-42" rx="17" ry="9" fill="#74c99a" stroke="#e1ffc2" stroke-width="2"/>
+    <g class="mirror-rotor" transform="rotate(${bearing(level.n,angle)} 0 -41)">
+      <circle cx="0" cy="-41" r="13" fill="#1c4e43" stroke="#c9f5ba" stroke-width="2"/>
+      <path d="M-4-41H28M20-47 28-41 20-35" fill="none" stroke="#e9ffc0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="0" cy="-41" r="4" fill="#c8ff9f" filter="url(#${prefix}-glow)"/>
     </g>
-    <circle cx="0" cy="-57" r="6" fill="url(#${prefix}-brass)"/>
-    <path d="M-25 0H25" stroke="#d1b87a" stroke-width="2"/>
+    <path d="M-23 0H23" stroke="#d1b87a" stroke-width="2"/>
   </g>`;
 }
 
 function optical(level, state, preview, hint, selected, _, firing = false) {
   const {path, lit, won} = mirror.trace(level, state);
-  const energized = preview || firing;
+  const energized = preview || (firing && firing !== true);
   const prefix = 'optical';
   const unit = isoUnit(level.n);
   const point = ([r, c]) => sourcePoint(level.n, [r, c]);
@@ -45,15 +47,17 @@ function optical(level, state, preview, hint, selected, _, firing = false) {
   }).join('');
   const positions = mirror.mirrorPositions(level, state);
   const mirrors = positions.map((i, index) => opticalDevice(level, i, state, index, prefix)).join('');
-  const trackMarks = (level.tracks ?? []).flatMap(track => track.cells).map(i => {
-    const {x, y} = isoPoint(level.n, i);
-    return `<path d="M${x - 18} ${y}L${x} ${y + 10}L${x + 18} ${y}L${x} ${y - 10}Z" fill="#c9b66c22" stroke="#d5c47d" stroke-width="1.5"/><path d="M${x - 7} ${y}H${x + 7}M${x + 3} ${y - 4}L${x + 7} ${y}L${x + 3} ${y + 4}" fill="none" stroke="#e3d397" stroke-width="1.5"/>`;
+  const trackMarks = (level.tracks ?? []).map(track => {
+    const points = track.cells.map(i => isoPoint(level.n,i));
+    const rail = points.length > 1 ? `<path d="M${points.map(point => `${point.x} ${point.y}`).join('L')}" fill="none" stroke="#101b25" stroke-width="11"/><path d="M${points.map(point => `${point.x} ${point.y}`).join('L')}" fill="none" stroke="#a8b88a" stroke-width="2" stroke-dasharray="5 4"/>` : '';
+    return rail + points.map(({x,y}) => `<path d="M${x - 18} ${y}L${x} ${y + 10}L${x + 18} ${y}L${x} ${y - 10}Z" fill="#c9b66c22" stroke="#d5c47d" stroke-width="1.5"/><path d="M${x - 7} ${y}H${x + 7}M${x + 3} ${y - 4}L${x + 7} ${y}L${x + 3} ${y + 4}" fill="none" stroke="#e3d397" stroke-width="1.5"/>`).join('');
   }).join('');
   const sensors = level.sensors.map(i => {
     const {x, y} = isoPoint(level.n, i);
     const active = energized && lit.has(i);
+    const destroyed = firing === true && won && lit.has(i);
     const hit = path.findIndex(([r,c]) => r * level.n + c === i && c >= 0 && c < level.n);
-    return `<g class="wood-sensor lantern-sensor ${active ? 'lit' : ''}" ${active ? `data-beam-hit="${Math.max(0,hit)/Math.max(1,path.length-1)}"` : ''} transform="translate(${x} ${y})">
+    return `<g class="wood-sensor lantern-sensor ${active ? 'lit' : ''} ${destroyed ? 'destroyed' : ''}" ${active && !destroyed ? `data-beam-hit="${Math.max(0,hit)/Math.max(1,path.length-1)}"` : ''} transform="translate(${x} ${y})">
       ${active ? `<ellipse cx="0" cy="-42" rx="58" ry="58" fill="url(#${prefix}-light)"/>` : ''}
       <ellipse cx="0" cy="1" rx="19" ry="7" fill="#050d12" opacity=".65"/>
       <path d="M-9-69Q0-82 9-69" fill="none" stroke="url(#${prefix}-brass)" stroke-width="3"/>
@@ -74,7 +78,7 @@ function optical(level, state, preview, hint, selected, _, firing = false) {
     </g>`;
   })() : '';
   const emitterPoint = sourcePoint(level.n, level.source);
-  const emitter = `<g transform="translate(${emitterPoint.x} ${emitterPoint.y})"><ellipse cy="-42" rx="58" ry="58" fill="url(#${prefix}-light)"/><path d="M-27 0-20-22H20L27 0" fill="url(#${prefix}-brass)"/><path d="M0-99 20-66 0-27-20-66Z" fill="#5cb9a6" stroke="#c3ffe7" stroke-width="2"/><path d="M0-99V-27L-20-66Z" fill="#e3fff0" opacity=".4"/><circle cy="-59" r="6" fill="#f1ffe4" filter="url(#${prefix}-glow)"/></g>`;
+  const emitter = `<g class="emitter-control" data-command="fire" role="button" tabindex="0" aria-label="激发器" transform="translate(${emitterPoint.x} ${emitterPoint.y})"><ellipse cy="-42" rx="58" ry="58" fill="url(#${prefix}-light)"/><path d="M-27 0-20-22H20L27 0" fill="url(#${prefix}-brass)"/><path d="M0-99 20-66 0-27-20-66Z" fill="#5cb9a6" stroke="#c3ffe7" stroke-width="2"/><path d="M0-99V-27L-20-66Z" fill="#e3fff0" opacity=".4"/><circle cy="-59" r="6" fill="#f1ffe4" filter="url(#${prefix}-glow)"/></g>`;
   const scene = `${floorTiles(level.n, prefix)}${trackMarks}${energized ? `<g class="beam fired"><polyline class="beam-halo" points="${points}"/><polyline class="beam-core" pathLength="1" points="${points}"/></g>` : ''}${walls}${sensors}${target}${emitter}${mirrors}`;
   const highlighted = hint?.type === 'shift' ? level.tracks?.[hint.i]?.mirror : hint?.i;
   const active = highlighted ?? selected;
@@ -119,7 +123,7 @@ export const games = {
     engine: mirror, title: '匣里流光', english: 'LUMINFLUX PYXIS', source: '崩坏：星穹铁道',
     location: '仙舟「罗浮」 · 工造司', tags: '光路解谜', summary: '转动或移动承接器，让激发器的光线击破所有灯笼。',
     objective: '转动或移动承接器改变光路，击破所有灯笼。',
-    rule: '使用承接器两侧的 ↶ / ↷ 按钮逆时针或顺时针旋转，光线可按 45° 改变方向。带移动标记的承接器可点击 ⇄ 移动。击破所有灯笼即可完成。',
+    rule: '先选择承接器，再逆时针或顺时针旋转 45°；带轨道的承接器可以移动。调整后点击激发器或「激发」，同时击破所有灯笼即可完成。',
     tip: '从激发器出发逐段观察光路。先调整激发器前方的承接器。校准后按「激发」，观察光束是否击中所有灯笼。',
     clue: (level, action) => {
       if (action.type === 'shift') return `移动描边的承接器，让光路经过它原本无法到达的位置。`;

@@ -12,15 +12,15 @@ export const campaign = {
     {"n":7,"source":[5,-1,0],"target":null,"mirrors":[32,39,6,2,42],"walls":[15,30,1,48],"sensors":[4,3,36],"tracks":[{"mirror":0,"cells":[32,37]},{"mirror":1,"cells":[39,13]}],"initial":15109,"seed":817,"difficulty":2,"par":9,"title":"暗室传输","id":"9"}
   ],
   flood: [
-    {"n":9,"rows":7,"colors":3,"target":0,"initial":"22222200x22222200x22200000x22200000x00011122x00011122xxxxxxxxxx","seed":41,"difficulty":0,"par":3,"title":"第一滴颜料","id":"1","limit":4},
-    {"n":9,"rows":7,"colors":3,"target":0,"initial":"00022211x00022211x00011100x00011100x00000022x00000022xxxxxxxxxx","seed":76,"difficulty":0,"par":3,"title":"早晨的窗","id":"2"},
-    {"n":9,"rows":7,"colors":3,"target":0,"initial":"22200000x22200000x00022222x00022222x22200022x22200022xxxxxxxxxx","seed":94,"difficulty":0,"par":2,"title":"相邻色块","id":"3"},
-    {"n":9,"rows":7,"colors":4,"target":2,"initial":"33333311x33333311x11100011x11100011x33333300x33333300xxxxxxxxxx","seed":29,"difficulty":1,"par":4,"title":"染料分岔","id":"4"},
-    {"n":9,"rows":7,"colors":4,"target":2,"initial":"22233311x22233311x11122222x11122222x00033333x00033333xxxxxxxxxx","seed":71,"difficulty":1,"par":4,"title":"纸上潮汐","id":"5"},
-    {"n":9,"rows":7,"colors":4,"target":0,"initial":"22211133x22211133x00022222x00022222x11111133x11111133xxxxxxxxxx","seed":121,"difficulty":1,"par":4,"title":"回旋色域","id":"6"},
-    {"n":9,"rows":7,"colors":4,"target":0,"initial":"11133322x11133322x22200011x22200011x33322200x33322200xxxxxxxxxx","seed":16,"difficulty":2,"par":5,"title":"混色练习","id":"7"},
-    {"n":9,"rows":7,"colors":4,"target":2,"initial":"11122233x11122233x00011122x00011122x11133300x11133300xxxxxxxxxx","seed":163,"difficulty":2,"par":5,"title":"暮色拼盘","id":"8"},
-    {"n":9,"rows":7,"colors":4,"target":1,"initial":"22222200x22222200x33311122x33311122x22200033x22200033xxxxxxxxxx","seed":855,"difficulty":2,"par":5,"title":"满幅渐染","id":"9"}
+    {"n":9,"rows":7,"colors":3,"target":0,"initial":"22222111x22222111x22221111x00000110x00000000x11111000xxxxxxxxxx","seed":41,"difficulty":0,"par":3,"title":"第一滴颜料","id":"1","limit":4},
+    {"n":9,"rows":7,"colors":3,"target":0,"initial":"22200012x22201111x22201212x22221111x22x01112x22202111xxxxxxxxxx","seed":76,"difficulty":0,"par":2,"title":"早晨的窗","id":"2"},
+    {"n":9,"rows":7,"colors":3,"target":0,"initial":"11000222x11000222x11000002x10200022x00x22222x00222222xxxxxxxxxx","seed":94,"difficulty":0,"par":3,"title":"相邻色块","id":"3"},
+    {"n":9,"rows":7,"colors":4,"target":2,"initial":"23333100x22331x00x23011100x00011111x00011111x00011111xxxxxxxxxx","seed":29,"difficulty":1,"par":4,"title":"染料分岔","id":"4"},
+    {"n":9,"rows":7,"colors":4,"target":1,"initial":"33333333x22333233x22222333x22222232x11111322x21111233xxxxxxxxxx","seed":71,"difficulty":1,"par":4,"title":"纸上潮汐","id":"5"},
+    {"n":9,"rows":7,"colors":4,"target":2,"initial":"22111000x22111000x2211310xx22333x03x00303330x30333003xxxxxxxxxx","seed":121,"difficulty":1,"par":4,"title":"回旋色域","id":"6"},
+    {"n":9,"rows":7,"colors":4,"target":1,"initial":"22222103x2322213xx22222133x332x3130x333x3303x33000300xxxxxxxxxx","seed":16,"difficulty":2,"par":5,"title":"混色练习","id":"7"},
+    {"n":9,"rows":7,"colors":4,"target":2,"initial":"21111x10x2211100xx22211000x22122223x21112233x11112333xxxxxxxxxx","seed":163,"difficulty":2,"par":5,"title":"暮色拼盘","id":"8"},
+    {"n":9,"rows":7,"colors":4,"target":0,"initial":"31131221x313x322xx33313220x31331220x11x12221x21222221xxxxxxxxxx","seed":855,"difficulty":2,"par":5,"title":"满幅渐染","id":"9"}
   ],
   crate: [
     {"n":5,"exit":19,"opening":"right","walls":[14,24,16,22,2],"initial":{"p":11,"boxes":[17,18],"rescued":false},"seed":22,"difficulty":0,"par":4,"title":"出门之前","id":"1"},
@@ -45,15 +45,15 @@ export const campaign = {
     {"count":12,"initial":15,"capacity":6,"targets":[55,63],"seed":294,"difficulty":2,"par":5,"title":"光之雕塑","id":"9"}
   ],
   mosaic: [
-    {"n":2,"art":1,"initial":[28,20,26,16],"seed":17,"difficulty":0,"par":6,"title":"初入梦境","id":"1"},
-    {"n":2,"art":2,"initial":[20,16,30,24],"seed":81,"difficulty":0,"par":6,"title":"折纸飞鸟","id":"2"},
-    {"n":2,"art":4,"initial":[16,28,24,23],"seed":819,"difficulty":0,"par":5,"title":"夜色回廊","id":"3"},
-    {"n":3,"art":1,"initial":[67,48,44,69,61,36,52,40,56],"seed":27,"difficulty":1,"par":16,"title":"漂浮阶梯","id":"4"},
-    {"n":3,"art":2,"initial":[58,68,64,52,36,43,48,44,60],"seed":82,"difficulty":1,"par":12,"title":"鎏金穹顶","id":"5"},
-    {"n":3,"art":4,"initial":[40,47,36,52,48,66,71,56,60],"seed":820,"difficulty":1,"par":13,"title":"群星之间","id":"6"},
-    {"n":3,"art":2,"initial":[53,39,68,58,48,41,44,60,65],"seed":37,"difficulty":2,"par":21,"title":"梦中楼阁","id":"7"},
-    {"n":3,"art":2,"initial":[66,60,56,42,48,52,69,36,45],"seed":83,"difficulty":2,"par":19,"title":"月相轮回","id":"8"},
-    {"n":3,"art":4,"initial":[38,64,44,41,49,56,71,54,60],"seed":821,"difficulty":2,"par":20,"title":"梦醒时分","id":"9"}
+    {"n":2,"art":1,"initial":[0,20,8,16],"seed":17,"difficulty":0,"par":2,"title":"初入梦境","id":"1"},
+    {"n":2,"art":2,"initial":[20,4,30,12],"seed":81,"difficulty":0,"par":4,"title":"折纸飞鸟","id":"2"},
+    {"n":2,"art":4,"initial":[0,28,8,12],"seed":819,"difficulty":0,"par":1,"title":"夜色回廊","id":"3"},
+    {"n":3,"art":1,"initial":[67,4,8,69,16,20,24,40,32],"seed":27,"difficulty":1,"par":7,"title":"大厅回声","id":"4"},
+    {"n":3,"art":2,"initial":[0,4,64,12,16,43,24,28,60],"seed":82,"difficulty":1,"par":4,"title":"书页之间","id":"5"},
+    {"n":3,"art":4,"initial":[0,47,8,12,48,20,71,28,32],"seed":820,"difficulty":1,"par":5,"title":"阶梯与星光","id":"6"},
+    {"n":3,"art":2,"initial":[53,4,68,12,16,41,24,28,65],"seed":37,"difficulty":2,"par":13,"title":"梦中剧场","id":"7"},
+    {"n":3,"art":2,"initial":[0,60,8,42,16,20,69,36,32],"seed":83,"difficulty":2,"par":9,"title":"月相回廊","id":"8"},
+    {"n":3,"art":4,"initial":[38,4,8,12,49,20,24,54,60],"seed":821,"difficulty":2,"par":11,"title":"梦醒时分","id":"9"}
   ],
   echo: [
     {"n":6,"rows":2,"walls":[10,9,8,7],"ladders":[5,11],"delay":3,"exit":6,"buttons":[{"i":3,"color":"yellow"}],"panels":[{"cells":[0],"color":"yellow","activeWhen":"unpressed"}],"initial":{"p":5,"shadow":5,"queue":[],"cursor":0,"failed":false},"seed":18,"difficulty":0,"par":5,"title":"圣火之路","id":"1"},
@@ -63,8 +63,8 @@ export const campaign = {
     {"n":6,"rows":2,"walls":[11,10,9,8,7,6,2],"ladders":[],"delay":3,"exit":0,"buttons":[{"i":4,"color":"yellow"}],"panels":[{"cells":[2],"color":"yellow","activeWhen":"pressed"}],"initial":{"p":5,"shadow":5,"queue":[],"cursor":0,"failed":false},"seed":53,"difficulty":1,"par":9,"title":"错开一步","id":"5"},
     {"n":6,"rows":2,"walls":[11,10,9,8,7,6,1],"ladders":[],"delay":5,"exit":0,"buttons":[{"i":4,"color":"yellow"}],"panels":[{"cells":[1],"color":"yellow","activeWhen":"pressed"}],"initial":{"p":5,"shadow":5,"queue":[],"cursor":0,"failed":false},"seed":304,"difficulty":1,"par":7,"title":"留在原地","id":"6"},
     {"n":6,"rows":2,"walls":[3,4,10,11],"ladders":[0,6,2,8,3,9],"delay":5,"exit":5,"buttons":[{"i":1,"color":"yellow"},{"i":2,"color":"blue"}],"panels":[{"cells":[3],"color":"blue","activeWhen":"pressed"},{"cells":[4],"color":"yellow","activeWhen":"unpressed"}],"initial":{"p":6,"shadow":6,"queue":[],"cursor":0,"failed":false},"seed":21,"difficulty":2,"par":10,"title":"黄色踏板","id":"7"},
-    {"n":6,"rows":2,"walls":[2,1,7,6],"ladders":[5,11,3,9,2,8],"delay":5,"exit":0,"buttons":[{"i":4,"color":"blue"},{"i":3,"color":"yellow"}],"panels":[{"cells":[2],"color":"yellow","activeWhen":"pressed"},{"cells":[1],"color":"blue","activeWhen":"unpressed"}],"initial":{"p":11,"shadow":11,"queue":[],"cursor":0,"failed":false},"seed":58,"difficulty":2,"par":10,"title":"蓝色踏板","id":"8"},
-    {"n":6,"rows":2,"walls":[2,1,7,6],"ladders":[5,11,3,9,2,8],"delay":5,"exit":0,"buttons":[{"i":4,"color":"yellow"},{"i":3,"color":"blue"}],"panels":[{"cells":[2],"color":"blue","activeWhen":"pressed"},{"cells":[1],"color":"yellow","activeWhen":"unpressed"}],"initial":{"p":11,"shadow":11,"queue":[],"cursor":0,"failed":false},"seed":1,"difficulty":2,"par":10,"title":"两条时间线","id":"9"}
+    {"n":6,"rows":3,"walls":[7,8,9,10,14,16],"ladders":[0,6,12,5,11,17],"delay":6,"exit":17,"buttons":[{"i":2,"color":"yellow"},{"i":15,"color":"blue"}],"panels":[{"cells":[3],"color":"blue","activeWhen":"unpressed"},{"cells":[4],"color":"yellow","activeWhen":"pressed"}],"initial":{"p":12,"shadow":12,"queue":[],"cursor":0,"failed":false},"seed":58,"difficulty":2,"par":11,"title":"三层回廊","id":"8"},
+    {"n":6,"rows":3,"walls":[7,8,9,10],"ladders":[0,6,12,5,11,17],"delay":6,"exit":5,"buttons":[{"i":16,"color":"yellow"},{"i":13,"color":"blue"}],"panels":[{"cells":[1],"color":"blue","activeWhen":"pressed"},{"cells":[15],"color":"yellow","activeWhen":"pressed"}],"initial":{"p":0,"shadow":0,"queue":[],"cursor":0,"failed":false},"seed":1,"difficulty":2,"par":13,"title":"交错落点","id":"9"}
   ],
   relay: [
     {"n":3,"initial":45,"seed":9,"difficulty":0,"par":2,"title":"熄灯之前","id":"1"},

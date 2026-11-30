@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 900">
+<defs>
+  <linearGradient id="bg" x2=".7" y2="1"><stop stop-color="#141c43"/><stop offset=".5" stop-color="#30486a"/><stop offset="1" stop-color="#18263f"/></linearGradient>
+  <linearGradient id="wood" x2="1" y2="1"><stop stop-color="#685366"/><stop offset=".5" stop-color="#382e4d"/><stop offset="1" stop-color="#1a203c"/></linearGradient>
+  <linearGradient id="gold" x2="1" y2="1"><stop stop-color="#f7dfa0"/><stop offset=".35" stop-color="#b98b4d"/><stop offset=".7" stop-color="#6b4c35"/><stop offset="1" stop-color="#d0aa62"/></linearGradient>
+  <linearGradient id="glass" x2="0" y2="1"><stop stop-color="#91d6d3"/><stop offset=".4" stop-color="#3f7f98"/><stop offset="1" stop-color="#1b3157"/></linearGradient>
+  <radialGradient id="light"><stop stop-color="#fceab0" stop-opacity=".65"/><stop offset="1" stop-color="#7ac8d0" stop-opacity="0"/></radialGradient>
+  <pattern id="books" width="46" height="64" patternUnits="userSpaceOnUse"><rect width="46" height="64" fill="#172843"/><path d="M4 8H12V58H4ZM15 4H25V58H15ZM28 12H34V58H28ZM37 7H43V58H37Z" fill="#756277"/><path d="M15 4H25V58H15ZM37 7H43V58H37Z" fill="#4f7d83"/><path d="M3 53H44" stroke="#c5a768" stroke-width="3"/></pattern>
+  <filter id="shadow"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#080b22" flood-opacity=".8"/></filter>
+  <filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<path fill="url(#bg)" d="M0 0h900v900H0z"/>
+<ellipse cx="450" cy="240" rx="350" ry="300" fill="url(#light)" opacity=".35"/>
+<path d="M310 55H590V490H310Z" fill="url(#glass)" stroke="url(#gold)" stroke-width="7"/>
+<path d="M450 55V490M310 250H590M350 55V490M550 55V490" stroke="#d5bc7b" stroke-width="5"/>
+<path d="M330 75Q450-40 570 75" fill="none" stroke="url(#gold)" stroke-width="7"/>
+<g filter="url(#shadow)">
+  <path d="M20 95H285V665H20ZM615 95H880V665H615Z" fill="url(#wood)" stroke="url(#gold)" stroke-width="6"/>
+  <path d="M45 125H260V625H45ZM640 125H855V625H640Z" fill="url(#books)"/>
+  <path d="M35 260H270M35 405H270M35 550H270M630 260H865M630 405H865M630 550H865" stroke="url(#gold)" stroke-width="8"/>
+  <path d="M0 80H300V110H0ZM600 80H900V110H600ZM0 640H300V675H0ZM600 640H900V675H600Z" fill="url(#gold)"/>
+</g>
+<path d="M0 650 450 500 900 650V900H0Z" fill="#293f58"/>
+<path d="M450 500V900M230 550 65 900M670 550 835 900M0 720H900M0 825H900" stroke="#8197a2" stroke-opacity=".25" stroke-width="3"/>
+<g transform="translate(450 600)" filter="url(#shadow)">
+  <ellipse cy="150" rx="245" ry="85" fill="#111c38" stroke="url(#gold)" stroke-width="7"/>
+  <ellipse cy="120" rx="245" ry="85" fill="#4b5570" stroke="url(#gold)" stroke-width="6"/>
+  <ellipse cy="120" rx="190" ry="58" fill="#243b56" stroke="#a58e5c" stroke-width="3"/>
+  <path d="M-55 65-35-55H35L55 65Z" fill="url(#wood)" stroke="url(#gold)" stroke-width="5"/>
+  <path d="M-95-65-50-105 45-80 85-35 30 10-60-10Z" fill="#d4c5a8" stroke="#a5814c" stroke-width="4"/>
+  <path d="M-50-105-25-65 30 10M45-80-5-45-60-10" fill="none" stroke="#7f6750" stroke-width="3"/>
+  <path d="M-65-30 70-5" stroke="#efe1b8" stroke-width="4"/>
+</g>
+<g transform="translate(665 360) rotate(12)" filter="url(#glow)">
+  <path d="M0 74 99 0 80 68 174 30 113 111 149 160 62 128 13 169 27 105Z" fill="#79c7bd" stroke="#e6d393" stroke-width="4"/>
+  <path d="M99 0 62 128 80 68M174 30 27 105 113 111" fill="none" stroke="#f2d68c" stroke-width="3"/>
+  <circle cx="106" cy="75" r="6" fill="#fff3ae"/>
+</g>
+<g transform="translate(165 240)">
+  <ellipse rx="105" ry="120" fill="url(#light)"/>
+  <path d="M0-85V-25" stroke="#d5b56c" stroke-width="5"/>
+  <path d="M-22-25H22L15 30H-15Z" fill="#fff0ac" stroke="#b28c4d" stroke-width="4" filter="url(#glow)"/>
+</g>
+<g fill="#f2d898" filter="url(#glow)"><path d="M265 370l7 16 16 7-16 7-7 16-7-16-16-7 16-7Z"/><path d="M730 220l6 14 14 6-14 6-6 14-6-14-14-6 14-6Z"/><path d="M530 410l5 12 12 5-12 5-5 12-5-12-12-5 12-5Z"/></g>
+<path d="M0 855Q250 810 450 850T900 840V900H0Z" fill="#111a33" opacity=".82"/>
+</svg>

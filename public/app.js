@@ -118,7 +118,7 @@ function play(refocus, announcement, displayState) {
   const failed = state.failed || unsolvable || (limited && remaining <= 0 && !solved);
   const failure = unsolvable ? '当前局面已无法完成。撤销一步，或重置后重新规划。' : state.failed ? (state.p < 0 || state.shadow < 0 ? '有一方掉下了平台。撤销一步，重新规划路线。' : '你触碰了黑暗。撤销一步，错开两条轨迹后再试。') : '步数已用尽。撤销一步调整染色顺序，或重置后再试。';
   const best = Number.isInteger(data.best[slot]) ? data.best[slot] : '—';
-  const clear = solved ? `<div class="clear-overlay"><div class="clear-sigil"><i></i><b>✓</b></div><h2>挑战成功</h2><a class="primary" href="${next}">${random ? '新的挑战' : Number(level.id) < campaign[id].length ? '下一关' : '继续挑战'}<b>→</b></a></div>` : '';
+  const clear = solved ? `<div class="clear-overlay"><div class="clear-sigil"><i></i><b>✓</b></div><h2>${id === 'echo' ? '挑战成功！' : '挑战成功'}</h2>${id === 'echo' ? '<span>世界已被点亮，正如巨石被推上山顶。</span>' : ''}<a class="primary" href="${next}">${random ? '新的挑战' : Number(level.id) < campaign[id].length ? '下一关' : '继续挑战'}<b>→</b></a></div>` : '';
   app.innerHTML = `<div class="game-nav"><a href="#">${icon('levels')}返回</a></div>
   <div class="workbench ${id}" aria-busy="${Boolean(current.turn || current.firing)}">
     <section class="play-panel ${solved ? 'cleared' : failed ? 'failed' : ''}" aria-labelledby="game-title">
@@ -141,7 +141,7 @@ function play(refocus, announcement, displayState) {
       <form id="random-form"><div class="random-controls"><select id="difficulty" aria-label="随机关卡难度">${difficulties.map((label, i) => `<option value="${i}" ${i === level.difficulty ? 'selected' : ''}>${label}</option>`).join('')}</select><button class="primary">随机</button></div></form>
     </aside>
   </div>`;
-  if (id === 'voxel') voxelScene = mountVoxel(app.querySelector('.voxel-3d-stage'), {level, state, selected, view: modelView, hint: hint > 1 ? hintAction : null});
+  if (id === 'voxel') voxelScene = mountVoxel(app.querySelector('.voxel-3d-stage'), {level, state, selected, view: modelView, hint: hint > 1 ? hintAction : null, motion: !data.preferences.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches});
   if (refocus) {
     const target = app.querySelector(refocus);
     const fallback = app.querySelector('.clear-overlay a') ?? app.querySelector('[data-cell], [data-color], [data-move], [data-cube], [data-piece], [data-shift], [data-base]');
@@ -180,13 +180,17 @@ function update(action, refocus) {
     history.push(next);
     if (!random && id !== 'mirror' && game.engine.won(level, next)) data.best[slot] = Math.min(data.best[slot] ?? Infinity, history.length);
   }
-  if (action === 'undo' || action === 'reset' || action.type === 'cube' || action.type === 'collect') selected = null;
+  if (action === 'undo' || action === 'reset' || action.type === 'collect') selected = null;
+  else if (action.type === 'cube') selected = action.i;
   current.fired = false;
   data.sessions[slot] = {identity, history};
   hint = 0;
   hintAction = null;
   save();
-  if (id === 'voxel' && action.type === 'cube') modelView.lastPlacement = {i: action.i, time: globalThis.performance?.now() ?? 0};
+  if (id === 'voxel' && action.type === 'cube' && animated) {
+    modelView.lastPlacement = {i: action.i, time: globalThis.performance?.now() ?? 0};
+    if (game.engine.won(level,history.at(-1) ?? level.initial)) modelView.completedAt = globalThis.performance?.now() ?? 0;
+  }
   if (phases.length) {
     const turn = {};
     const session = current;
@@ -200,10 +204,10 @@ function update(action, refocus) {
       if (current !== session || session.turn !== turn) return;
       const phase = phases.shift();
       if (phase) {
-        play(refocus, '', {...phase.state, plateState:previous});
-        playMotion(app,level,previous,phase.state,{type:'move', duration: phase.type === 'step' ? 150 : 185});
+        play(refocus, '', {...phase.state, plateState:previous, phase:phase.type});
+        playMotion(app,level,previous,phase.state,{type:'move', phase:phase.type, duration: phase.type === 'step' ? 180 : 240});
         previous = phase.state;
-        setTimeout(advance,phase.type === 'step' ? 150 : 185);
+        setTimeout(advance,phase.type === 'step' ? 180 : 240);
       } else {
         session.turn = null;
         play(refocus);
@@ -321,7 +325,7 @@ app.addEventListener('click', event => {
     };
     if (!animation) return finish();
     play('[data-command="fire"]');
-    playMotion(app,level,state,state,{type:'fire'});
+    playMotion(app,level,state,state,{type:'fire',success:game.engine.won(level,state)});
     setTimeout(finish,710);
     return;
   }
@@ -348,6 +352,11 @@ app.addEventListener('click', event => {
 });
 
 document.addEventListener('keydown', event => {
+  if ((event.key === 'Enter' || event.key === ' ') && event.target.dataset?.command === 'fire') {
+    event.preventDefault();
+    event.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+    return;
+  }
   if (current?.id === 'crate' && event.key.toLowerCase() === 'f' && !settings.open && !help.open) {
     const {level, history, game} = current;
     if (game.engine.actions(level, history.at(-1) ?? level.initial).some(action => action.type === 'interact')) {

@@ -129,7 +129,7 @@ def solve_by_controls(page, game, level, plan, cdp=None):
         expect(page.locator(".workbench")).to_have_attribute("aria-busy", "false")
     if game == "mirror":
         expect(page.locator(".clear-overlay")).to_have_count(0)
-        press('[data-command="fire"]')
+        press('.optical-select [data-command="fire"]')
     expect(page.locator(".clear-overlay")).to_be_visible()
 
 
@@ -197,9 +197,9 @@ with sync_playwright() as playwright:
             for text in ["玩法提示", "标出位置", "执行提示"]:
                 page.get_by_role("button", name=text, exact=True).click()
             expect(page.locator(".workbench")).to_have_attribute("aria-busy","false")
-        expect(page.get_by_text("挑战成功", exact=True)).to_be_visible()
+        expect(page.get_by_text(re.compile(r"^挑战成功！?$"))).to_be_visible()
         expect(page.locator(".level-grid a").first).to_have_attribute("aria-label", re.compile(r"1\..*，已完成"))
-        page.get_by_role("button", name="重置").click()
+        page.locator(".controls").get_by_role("button", name="重置").click()
         expect(page.locator(".stats")).to_contain_text("0 步")
         no_overflow(page)
 
@@ -237,7 +237,7 @@ with sync_playwright() as playwright:
         for text in ["玩法提示", "标出位置", "执行提示"]:
             page.get_by_role("button", name=text, exact=True).click()
     page.get_by_role("button", name="解救希莉儿").click()
-    expect(page.get_by_text("挑战成功", exact=True)).to_be_visible()
+    expect(page.get_by_text(re.compile(r"^挑战成功！?$"))).to_be_visible()
 
     page.goto(f"{URL}#echo/1")
     expect(page.locator("[data-move='wait']")).to_have_count(0)

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 900">
+<defs>
+  <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#111d47"/><stop offset=".55" stop-color="#24476b"/><stop offset="1" stop-color="#101d3c"/></linearGradient>
+  <linearGradient id="stone" x2=".8" y2="1"><stop stop-color="#7186a3"/><stop offset=".45" stop-color="#364f72"/><stop offset="1" stop-color="#182c50"/></linearGradient>
+  <linearGradient id="gold" x2="1" y2="1"><stop stop-color="#fff0b0"/><stop offset=".3" stop-color="#c59b53"/><stop offset=".65" stop-color="#725235"/><stop offset="1" stop-color="#e0bc70"/></linearGradient>
+  <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#42677f"/><stop offset="1" stop-color="#142844"/></linearGradient>
+  <radialGradient id="lamp"><stop stop-color="#fff3b0" stop-opacity=".8"/><stop offset=".25" stop-color="#8ee4e0" stop-opacity=".2"/><stop offset="1" stop-color="#5aa5cf" stop-opacity="0"/></radialGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="shadow"><feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#050b22" flood-opacity=".75"/></filter>
+</defs>
+<path fill="url(#bg)" d="M0 0h900v900H0z"/>
+<ellipse cx="450" cy="410" rx="390" ry="350" fill="url(#lamp)" opacity=".32"/>
+<path d="M70 80H250V640H70ZM650 80H830V640H650Z" fill="#142a50" stroke="#58739a" stroke-width="5"/>
+<path d="M95 110H225V610H95ZM675 110H805V610H675Z" fill="#1f3d61" stroke="#9b865c" stroke-width="3"/>
+<path d="M118 140H202V590H118ZM698 140H782V590H698Z" fill="#132c50"/>
+<path d="M290 70H610V585H290Z" fill="#1d3a5d" stroke="#54779b" stroke-width="5"/>
+<path d="M325 115H575V555H325Z" fill="#102a4c" stroke="#b3975c" stroke-width="3"/>
+<path d="M350 145H550V520H350Z" fill="#254c6d"/>
+<path d="M0 610 450 460 900 610V900H0Z" fill="url(#floor)"/>
+<path d="M450 460 450 900M230 520 80 900M670 520 820 900M0 700H900M0 810H900" fill="none" stroke="#91a7ae" stroke-opacity=".25" stroke-width="3"/>
+<path d="M0 605 450 455 900 605" fill="none" stroke="url(#gold)" stroke-width="7"/>
+<g fill="url(#stone)" stroke="url(#gold)" stroke-width="4" filter="url(#shadow)">
+  <path d="M45 110H92V690H45ZM808 110H855V690H808Z"/>
+  <path d="M260 90H305V590H260ZM595 90H640V590H595Z"/>
+  <path d="M30 90H105V120H30ZM795 90H870V120H795ZM245 75H320V105H245ZM580 75H655V105H580Z"/>
+</g>
+<g fill="none" stroke="#8ea5b9" stroke-width="5" opacity=".65">
+  <path d="M0 570 310 480M590 480 900 570M0 610 320 505M580 505 900 610"/>
+  <path d="M45 555V620M110 537V602M175 519V584M240 501V566M660 501V566M725 519V584M790 537V602M855 555V620"/>
+</g>
+<g filter="url(#glow)">
+  <ellipse cx="160" cy="245" rx="95" ry="120" fill="url(#lamp)"/>
+  <ellipse cx="740" cy="245" rx="95" ry="120" fill="url(#lamp)"/>
+  <path d="M160 170V215M740 170V215" stroke="#d9c17c" stroke-width="5"/>
+  <path d="M142 215H178L170 260H150ZM722 215H758L750 260H730Z" fill="#fff0ae" stroke="#a58a4f" stroke-width="3"/>
+</g>
+<g transform="translate(450 490)" filter="url(#shadow)">
+  <ellipse cy="190" rx="210" ry="58" fill="#101e3c" stroke="url(#gold)" stroke-width="7"/>
+  <ellipse cy="165" rx="170" ry="48" fill="#415b79" stroke="#d2b56c" stroke-width="5"/>
+  <path d="M-80 150-55 65H55L80 150Z" fill="url(#stone)" stroke="url(#gold)" stroke-width="5"/>
+  <path d="M-105 65-75-65 0-115 75-65 105 65 55 105H-55Z" fill="#b9c5c4" stroke="url(#gold)" stroke-width="6"/>
+  <path d="M-75-65-120-130-45-105 0-115 45-105 120-130 75-65" fill="url(#gold)"/>
+  <path d="M-55-45Q0-90 55-45L45 40Q0 75-45 40Z" fill="#283b5b"/>
+  <ellipse cx="-28" cy="-25" rx="20" ry="26" fill="#fff1a6" filter="url(#glow)"/>
+  <ellipse cx="28" cy="-25" rx="20" ry="26" fill="#fff1a6" filter="url(#glow)"/>
+  <circle cx="-28" cy="-25" r="8" fill="#23304b"/><circle cx="28" cy="-25" r="8" fill="#23304b"/>
+  <path d="M-12 5 0 22 12 5Z" fill="#d8ac55"/>
+  <path d="M-80 30-135 85-65 65M80 30 135 85 65 65" fill="url(#stone)" stroke="url(#gold)" stroke-width="5"/>
+</g>
+<g fill="#f7df98" filter="url(#glow)"><path d="M188 355l7 16 16 7-16 7-7 16-7-16-16-7 16-7Z"/><path d="M710 390l6 14 14 6-14 6-6 14-6-14-14-6 14-6Z"/><path d="M620 235l5 11 11 5-11 5-5 11-5-11-11-5 11-5Z"/></g>
+<path d="M0 850Q220 790 450 840T900 830V900H0Z" fill="#0b1731" opacity=".8"/>
+</svg>

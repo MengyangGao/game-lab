@@ -78,8 +78,17 @@ function candidate(rand, difficulty) {
 }
 
 export const generate = (seed, difficulty) => choose(seed, difficulty, [[5,8], [10,16], [14,22]], candidate, solve);
-export const levels = () => campaign({generate}, [
-  [0, 17, '初入梦境'], [0, 81, '折纸飞鸟'], [0, 819, '夜色回廊'],
-  [1, 27, '漂浮阶梯'], [1, 82, '鎏金穹顶'], [1, 820, '群星之间'],
-  [2, 37, '梦中楼阁'], [2, 83, '月相轮回'], [2, 821, '梦醒时分']
-]);
+export const levels = () => {
+  const result = campaign({generate}, [
+    [0, 17, '初入梦境'], [0, 81, '折纸飞鸟'], [0, 819, '夜色回廊'],
+    [1, 27, '大厅回声'], [1, 82, '书页之间'], [1, 820, '阶梯与星光'],
+    [2, 37, '梦中剧场'], [2, 83, '月相回廊'], [2, 821, '梦醒时分']
+  ]);
+  const missing = [[1,3],[0,2],[1],[0,3,7],[2,5,8],[1,4,6],[0,2,5,8],[1,3,6,7],[0,4,7,8]];
+  for (const [index,tiles] of missing.entries()) {
+    const level = result[index];
+    const initial = level.initial.map((value,tile) => tiles.includes(tile) ? value : tile * 4);
+    result[index] = {...level,initial,par:solve(level,initial).length};
+  }
+  return result;
+};

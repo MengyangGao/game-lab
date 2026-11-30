@@ -39,7 +39,7 @@ export function inferUndoAction(id, level, before, after) {
 
 export function playMotion(root, level, before, after, action) {
   const animate = (selector, frames, duration = 260, delay = 0) => root.querySelector(selector)?.animate(frames, {duration, delay, easing: ease, fill: 'backwards'});
-  const slide = (selector, from, to, duration = 245) => {
+  const slide = (selector, from, to, duration = 245, easing = ease) => {
     if (from === to) return;
     if (from < 0 || to < 0) {
       animate(selector, [{opacity: 0}, {opacity: 1}], 300);
@@ -54,21 +54,21 @@ export function playMotion(root, level, before, after, action) {
       const rect = board.getBoundingClientRect();
       const x = (start.x - end.x) / VIEW_WIDTH * rect.width;
       const y = (start.y - end.y) / VIEW_HEIGHT * rect.height;
-      animate(selector, [
+      token.animate([
         {transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`},
         {transform: 'translate(-50%, -50%)'}
-      ], duration);
+      ], {duration, easing, fill:'backwards'});
       return;
     }
     const x = (from % level.n - to % level.n) * 100;
     const sideView = token.classList.contains('side-token');
-    const y = (Math.floor(from / level.n) - Math.floor(to / level.n)) * (sideView ? 200 : 100);
+    const y = (Math.floor(from / level.n) - Math.floor(to / level.n)) * (sideView ? 154 : 100);
     const frames = [{translate: `${x}% ${y}%`}];
     if (sideView && x && y) {
       frames.push({translate: y < 0 ? `0% ${y}%` : `${x}% 0%`, offset: y < 0 ? .43 : .57});
     }
     frames.push({translate: '0% 0%'});
-    animate(selector, frames, duration + (sideView && x && y ? 100 : 0));
+    token.animate(frames, {duration:duration + (sideView && x && y ? 100 : 0), easing, fill:'backwards'});
   };
   switch (action.type) {
     case 'rotate': {
@@ -102,8 +102,10 @@ export function playMotion(root, level, before, after, action) {
       animate('.beam-core', [{strokeDashoffset: '1'}, {strokeDashoffset: '0'}], 650);
       animate('.beam-halo', [{opacity: 0}, {opacity: .25}], 650);
       for (const target of root.querySelectorAll('[data-beam-hit]')) {
-        target.animate([{opacity:.22,filter:'brightness(.7)'},{opacity:1,filter:'brightness(2.1)'},{opacity:1,filter:'none'}],
-          {duration:160,delay:540*Number(target.dataset.beamHit),fill:'backwards'});
+        const frames = action.success
+          ? [{opacity:.3,scale:1,filter:'brightness(.7)'},{opacity:1,scale:1.18,filter:'brightness(2.4)'},{opacity:0,scale:.72,filter:'brightness(1.6)'}]
+          : [{opacity:.25,filter:'brightness(.6)'},{opacity:1,filter:'brightness(2)'},{opacity:.35,filter:'brightness(.8)'},{opacity:1,filter:'none'}];
+        target.animate(frames,{duration:action.success?220:260,delay:540*Number(target.dataset.beamHit),fill:'backwards'});
       }
       break;
     }
@@ -125,9 +127,10 @@ export function playMotion(root, level, before, after, action) {
       break;
     }
     case 'move': {
-      slide('[data-token="player-token"]', before.p, after.p, action.duration ?? 235);
+      const movementEase = action.phase === 'fall' ? 'cubic-bezier(.55,.05,.8,.4)' : ease;
+      slide('[data-token="player-token"]', before.p, after.p, action.duration ?? 235, movementEase);
       if (after.shadow !== undefined) {
-        slide('[data-token="echo-token"]', before.shadow, after.shadow, action.duration ?? 270);
+        slide('[data-token="echo-token"]', before.shadow, after.shadow, action.duration ?? 270, movementEase);
         if (before.queue.length < level.delay && after.queue.length === level.delay) {
           animate('[data-token="echo-token"]',[{opacity:0,scale:'.8'},{opacity:1,scale:'1'}],150);
         }
@@ -135,8 +138,8 @@ export function playMotion(root, level, before, after, action) {
       const pushed = before.boxes?.find(i => !after.boxes.includes(i));
       const moved = after.boxes?.find(i => !before.boxes.includes(i));
       if (pushed !== undefined) {
-        slide(`[data-token="crate-token"][data-position="${moved}"]`, pushed, moved, 390);
-        animate(`[data-token="crate-token"][data-position="${moved}"]`, [{filter: 'brightness(.82)'}, {filter: 'brightness(1)'}], 390);
+        slide(`[data-token="crate-token"][data-position="${moved}"]`, pushed, moved, action.duration ?? 235, movementEase);
+        animate(`[data-token="crate-token"][data-position="${moved}"]`, [{filter: 'brightness(.82)'}, {filter: 'brightness(1)'}], action.duration ?? 235);
       }
       if (after.failed) animate('.walk-board, .scapegoat-board', [{filter: 'brightness(1.5) saturate(.4)'}, {filter: 'none'}], 450);
       break;
@@ -218,7 +221,7 @@ export function connectGestures(root, {place, move, turn}) {
     const target = document.elementFromPoint(event.clientX, event.clientY);
     if (emitter) {
       if (target?.closest('[data-command=fire]') === emitter &&
-          Math.hypot(event.clientX-x,event.clientY-y) < 18) emitter.click();
+          Math.hypot(event.clientX-x,event.clientY-y) < 18) emitter.dispatchEvent(new MouseEvent('click',{bubbles:true}));
       compatibilityClick = {hash:location.hash,until:Date.now()+180};
       return;
     }

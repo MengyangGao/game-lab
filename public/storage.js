@@ -1,5 +1,5 @@
 const key = 'game-lab.v1';
-const rulesRevision = 9;
+const rulesRevision = 11;
 const defaults = {motion: false, symbols: true};
 const isRecord = value => value && typeof value === 'object' && !Array.isArray(value);
 
@@ -11,7 +11,7 @@ export function readSave() {
     for (const field of ['best', 'sessions']) {
       if (!isRecord(stored[field])) continue;
       for (const slot of Object.keys(stored[field])) {
-        const changed = stored.rulesRevision === 8 ? /^crate\/(8|9)$/ : stored.rulesRevision === 7 ? /^(mirror|echo)\/|^crate\/(8|9)$/ : /^(mirror|crate|voxel|flood|echo|mosaic|circuit)\//;
+        const changed = stored.rulesRevision === 10 ? /^(mosaic|flood)\// : stored.rulesRevision === 9 ? /^(mosaic|flood)\/|^echo\/(8|9)$/ : stored.rulesRevision === 8 ? /^(mosaic|flood)\/|^(echo|crate)\/(8|9)$/ : stored.rulesRevision === 7 ? /^(mirror|echo|mosaic|flood)\/|^crate\/(8|9)$/ : /^(mirror|crate|voxel|flood|echo|mosaic|circuit)\//;
         if (changed.test(slot)) delete stored[field][slot];
       }
     }

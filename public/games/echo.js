@@ -159,5 +159,23 @@ export const levels = () => {
     initial: {p: 19, shadow: 19, queue: [], cursor: 0, failed: false}
   };
   result[1] = {...ladder, par: solve(ladder, ladder.initial).length};
+  const verticalRooms = [
+    {
+      n:6, rows:3, walls:[7,8,9,10,14,16], ladders:[0,6,12,5,11,17], delay:6, exit:17,
+      buttons:[{i:2,color:'yellow'},{i:15,color:'blue'}],
+      panels:[{cells:[3],color:'blue',activeWhen:'unpressed'},{cells:[4],color:'yellow',activeWhen:'pressed'}],
+      initial:{p:12,shadow:12,queue:[],cursor:0,failed:false}
+    },
+    {
+      n:6, rows:3, walls:[7,8,9,10], ladders:[0,6,12,5,11,17], delay:6, exit:5,
+      buttons:[{i:16,color:'yellow'},{i:13,color:'blue'}],
+      panels:[{cells:[1],color:'blue',activeWhen:'pressed'},{cells:[15],color:'yellow',activeWhen:'pressed'}],
+      initial:{p:0,shadow:0,queue:[],cursor:0,failed:false}
+    }
+  ];
+  for (const [index,room] of verticalRooms.entries()) {
+    const level = {...result[index+7],...room,title:['三层回廊','交错落点'][index]};
+    result[index+7] = {...level,par:solve(level,level.initial).length};
+  }
   return result;
 };

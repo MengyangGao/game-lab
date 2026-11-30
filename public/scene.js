@@ -35,7 +35,7 @@ export const position = point => `left:${point.x / VIEW_WIDTH * 100}%;top:${poin
 export function defs(prefix, tone = 'jade') {
   const palettes = {
     jade: ['#58706b', '#263a3b', '#101d25', '#91a69a'],
-    snow: ['#7e8992', '#404b59', '#202a39', '#b8c2c7'],
+    snow: ['#b6c1c8', '#6a7887', '#334255', '#e0e5e5'],
     gold: ['#8b7950', '#403924', '#171a25', '#c2ae73'],
     dream: ['#655b7e', '#302c4d', '#16182f', '#a29abf']
   };
@@ -85,7 +85,8 @@ export function block(n, i, prefix, kind = 'wall', scale = .82, height = 52) {
 
 export function entity(n, i, kind, content, label, extra = '') {
   const point = typeof i === 'object' ? i : isoPoint(n, i);
-  return `<span class="scene-entity ${kind}" style="${position(point)}" data-x="${point.x}" data-y="${point.y}" ${Number.isInteger(i) ? `data-position="${i}"` : ''} ${extra} role="img" aria-label="${label}">${content}</span>`;
+  const depth = Number.isInteger(i) ? Math.floor(i / n) + i % n : 0;
+  return `<span class="scene-entity ${kind}" style="${position(point)};--depth:${depth}" data-x="${point.x}" data-y="${point.y}" ${Number.isInteger(i) ? `data-position="${i}"` : ''} ${extra} role="img" aria-label="${label}">${content}</span>`;
 }
 
 export function hit(n, i, data, label, className = '') {

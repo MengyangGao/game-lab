@@ -113,13 +113,31 @@ function candidate(rand, difficulty) {
   const rows = 7;
   const colors = 3 + Number(difficulty > 0);
   const target = rand(colors);
-  const regions = indices(9).map(() => rand(colors));
+  const seeds = indices(5 + difficulty).map(() => ({
+    row:rand(rows-1),column:rand(n-1),color:rand(colors)
+  }));
   const initial = [];
   for (let row = 0; row < rows; row++) {
     for (let column = 0; column < n; column++) {
-      if (row === rows - 1 || column === n - 1) initial.push('x');
-      else initial.push(String(regions[Math.floor(row / 2) * 3 + Math.floor(column / 3)]));
+      if (row === rows - 1 || column === n - 1) {
+        initial.push('x');
+        continue;
+      }
+      let nearest;
+      let distance = Infinity;
+      for (const seed of seeds) {
+        const value = Math.abs(seed.row-row)+Math.abs(seed.column-column)+rand(3)*.3;
+        if (value < distance) {
+          distance = value;
+          nearest = seed;
+        }
+      }
+      initial.push(String(nearest.color));
     }
+  }
+  for (let hole = 0; hole < 1 + difficulty; hole++) {
+    const i = 1 + rand(rows-2) * n + 1 + rand(n-2);
+    initial[i] = 'x';
   }
   return {n, rows, colors, target, initial: initial.join('')};
 }
