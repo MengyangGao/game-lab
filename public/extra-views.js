@@ -52,7 +52,9 @@ function walkBoard(level, state, preview, hint, hasEcho) {
   const recording = state.queue?.length < level.delay;
   const timeline = hasEcho ? `<div class="timeline"><div class="timeline-label"><span>${recording ? '黑暗记录' : state.cursor < level.delay ? '黑暗复现' : '黑暗停驻'}</span><strong>${recording ? level.delay - state.queue.length : Math.max(level.delay - state.cursor, 0)}</strong></div><ol>${indices(level.delay).map(i =>
     `<li class="${!recording && state.cursor === i ? 'current' : ''} ${!recording && state.cursor > i ? 'played' : ''}" aria-label="${directionNames[state.queue[i]] ?? '待记录'}">${arrows[state.queue[i]] ?? '·'}</li>`).join('')}</ol></div>` : '';
-  const content = `${floorTiles(level.n, prefix)}${special}${walls}`;
+  const opening = level.opening === 'right' ? isoPoint(level.n, level.exit - 1) : null;
+  const doorway = opening ? `<path d="M-11 -4L0 2L11 -4M-11 3L0 9L11 3" transform="translate(${opening.x} ${opening.y})" fill="none" stroke="#d6b777" stroke-width="2" opacity=".8"/>` : '';
+  const content = `${floorTiles(level.n, prefix)}${special}${doorway}${walls}`;
   return `<div class="walk-scene"><div class="board scene-board walk-board ${hasEcho ? 'omen-board' : 'belobog-board'}" style="--n:${level.n}" ${preview ? 'aria-hidden="true"' : 'aria-label="机关移动区域"'}>${atmosphere(prefix, hasEcho ? '#d2a959' : '#8aa6c0')}${sceneSvg(prefix, tone, content)}${floorHits}${tokens}<span class="scene-caption">${hasEcho ? '翁法罗斯 · 命运回廊' : '雅利洛-Ⅵ · 边缘通路'}</span></div>${preview ? '' : `${timeline}<div class="direction-pad">${buttons}${interaction}</div>`}</div>`;
 }
 
@@ -159,7 +161,7 @@ export const extraGames = {
     engine: crateEngine, title: '庸人的容器', english: 'VESSEL OF MEDIOCRITY', source: '崩坏：星穹铁道',
     location: '雅利洛-Ⅵ · 愚者之箱', tags: '推箱解谜', summary: '推开军械箱，打通前往受困者身边的道路。',
     objective: '推动挡路的军械箱，抵达希莉儿所在的位置。箱子只能推动，无法拉回。',
-    rule: '使用方向键、滑动或点击相邻格移动。接近军械箱继续前进即可推动。靠近希莉儿后点击「解救」或按 F 键完成营救。',
+    rule: '使用方向键、滑动或点击相邻格移动。接近军械箱继续前进即可推动。从囚笼开口靠近希莉儿，再点击「解救」或按 F 键。',
     tip: '从受困者的位置反向寻找路线。推箱之前，先确认箱子后方有空位，自己也能绕到推动的一侧。',
     clue: directionClue,
     clear: '道路已经打通，受困者终于可以离开。',

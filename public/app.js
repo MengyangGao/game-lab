@@ -16,6 +16,7 @@ let current;
 let hint = 0;
 let hintAction;
 let selected = null;
+let voxelScene;
 let modelView = {yaw: .95, pitch: .65};
 let installPrompt;
 
@@ -71,6 +72,8 @@ function seed() {
 }
 
 function route() {
+  voxelScene?.destroy();
+  voxelScene = null;
   selected = null;
   modelView = {yaw: .95, pitch: .65};
   hint = 0;
@@ -98,6 +101,8 @@ function route() {
 }
 
 function play(refocus, announcement) {
+  voxelScene?.destroy();
+  voxelScene = null;
   const {id, game, level, history, random, slot} = current;
   const state = history.at(-1) ?? level.initial;
   const moves = history.length;
@@ -135,7 +140,7 @@ function play(refocus, announcement) {
       <form id="random-form"><div class="random-controls"><select id="difficulty" aria-label="随机关卡难度">${difficulties.map((label, i) => `<option value="${i}" ${i === level.difficulty ? 'selected' : ''}>${label}</option>`).join('')}</select><button class="primary">随机</button></div></form>
     </aside>
   </div>`;
-  if (id === 'voxel') mountVoxel(app.querySelector('.voxel-3d-stage'), {level, state, selected, view: modelView, hint: hint > 1 ? hintAction : null});
+  if (id === 'voxel') voxelScene = mountVoxel(app.querySelector('.voxel-3d-stage'), {level, state, selected, view: modelView, hint: hint > 1 ? hintAction : null});
   if (refocus) {
     const target = app.querySelector(refocus);
     const fallback = app.querySelector('.clear-overlay a') ?? app.querySelector('[data-cell], [data-color], [data-move], [data-cube], [data-piece], [data-shift], [data-base]');
@@ -152,6 +157,7 @@ function update(action, refocus) {
     if (state.failed || game.engine.won(level, state) || (id === 'flood' && history.length >= (level.limit ?? level.par + 1))) return;
     const next = game.engine.reduce(level, state, action);
     if (next === state) {
+      if (id === 'mosaic' && action.type === 'place') play(refocus, '这块碎片与缺口不匹配。');
       if (game.movement) play(refocus, '这个方向无法移动。换个方向，或先绕到箱子的另一侧。');
       if (current.id === 'flood') play(refocus, '这片画格已经是所选颜色，请选择其他颜色或画格。');
       return;
@@ -164,15 +170,19 @@ function update(action, refocus) {
   hint = 0;
   hintAction = null;
   save();
+  if (id === 'voxel' && action.type === 'cube') modelView.lastPlacement = {i: action.i, time: globalThis.performance?.now() ?? 0};
   play(refocus, action === 'undo' ? '已撤销上一步。' : action === 'reset' ? '机关已恢复到初始状态。' : '');
-  if (id === 'voxel' && action.type === 'cube') modelView.lastPlacement = {i: action.i, time: performance.now()};
   const motionAction = typeof action === 'object' ? action : action === 'undo' ? inferUndoAction(id, level, state, history.at(-1) ?? level.initial) : null;
   if (motionAction && !data.preferences.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     playMotion(app, level, state, history.at(-1) ?? level.initial, motionAction);
   }
 }
 
-const suppressClick = connectGestures(app, {
+connectGestures(app, {
+  turn: tile => {
+    selected = tile;
+    update({type: 'turn', tile}, `[data-piece="${tile}"]`);
+  },
   place: (tile, location) => {
     selected = tile;
     update({type: 'place', tile, location}, `[data-piece="${tile}"]`);
@@ -197,7 +207,7 @@ app.addEventListener('click', event => {
     return;
   }
   if (!current) return;
-  const button = event.target.closest('button');
+  const button = event.target.closest('button, [role=button]');
   if (!button) {
     if (current.id === 'mirror' && selected !== null) {
       selected = null;
@@ -205,24 +215,24 @@ app.addEventListener('click', event => {
     }
     return;
   }
-  if (suppressClick() && ['piece', 'base', 'cube', 'view'].some(name => button.dataset[name] !== undefined)) return;
   if (event.target.closest('.voxel-3d-stage')?.dataset.dragged) return;
-  const {cell, color, command, cube, move, piece, shift, base, rotate, direction, interact, mirror, collect} = button.dataset;
+  const {cell, color, command, cube, move, piece, shift, base, rotate, direction, interact, mirror, pickMirror, collect} = button.dataset;
   if (collect !== undefined) return update({type: 'collect'}, '[data-collect]');
-  if (mirror !== undefined && current.id === 'mirror') {
-    selected = Number(mirror);
-    return play(`[data-mirror="${mirror}"]`);
+  if ((mirror !== undefined || pickMirror !== undefined) && current.id === 'mirror') {
+    selected = Number(pickMirror ?? mirror);
+    return play(`[data-pick-mirror="${selected}"]`);
   }
   if (interact !== undefined) return update({type: 'interact'}, '[data-interact]');
   if (rotate !== undefined) return update({type: 'rotate', i: Number(rotate), direction: Number(direction)}, `[data-rotate="${rotate}"][data-direction="${direction}"]`);
   if (shift !== undefined) return update({type: 'shift', i: Number(shift)}, `[data-shift="${shift}"]`);
   if (base !== undefined && current.id === 'voxel') {
     selected = Number(base);
-    return play(`[data-base="${base}"]`);
+    return play(`[data-base="${base}"][data-visible="true"]`);
   }
   if (move !== undefined) return update({type: 'move', direction: move}, `[data-move="${move}"]`);
   if (cube !== undefined) return update({type: 'cube', i: Number(cube)}, `[data-cube="${cube}"]`);
   if (piece !== undefined) {
+    if (event.detail > 0) return;
     selected = Number(piece);
     return update({type: 'turn', tile: selected}, `[data-piece="${piece}"]`);
   }
@@ -253,7 +263,8 @@ app.addEventListener('click', event => {
     if (hint === 0) hint = 1;
     else {
       const {game, level, history} = current;
-      hintAction = game.engine.solve(level, history.at(-1) ?? level.initial)?.[0];
+      const solution = game.engine.solve(level, history.at(-1) ?? level.initial);
+      hintAction = current.id === 'flood' && solution?.length > (level.limit ?? level.par + 1) - history.length ? null : solution?.[0];
       hint = 2;
     }
     play(selector);

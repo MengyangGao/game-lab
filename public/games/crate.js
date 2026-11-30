@@ -1,6 +1,7 @@
 import {indices, neighbors, step, movement, shortest, choose, campaign} from './common.js';
 
-const canInteract = (level, state) => !state.rescued && neighbors(state.p, level.n).includes(level.exit);
+const canInteract = (level, state) => !state.rescued && (level.opening ? step(state.p, level.n, level.opening) === level.exit
+    : neighbors(state.p, level.n).includes(level.exit));
 
 export function reduce(level, state, action) {
   if (action?.type === 'interact') return canInteract(level, state) ? {...state, rescued: true} : state;
@@ -29,7 +30,7 @@ function candidate(rand, difficulty) {
   const take = () => available.splice(rand(available.length), 1)[0];
   for (let i = 0; i < 3 + difficulty * 2; i++) walls.push(take());
   for (let i = 0; i < difficulty + 1; i++) boxes.push(take());
-  return {n, exit, walls, initial: {p: take(), boxes: boxes.sort((a,b) => a-b), rescued: false}};
+  return {n, exit, opening: 'right', walls, initial: {p: take(), boxes: boxes.sort((a,b) => a-b), rescued: false}};
 }
 
 export const generate = (seed, difficulty) => choose(seed, difficulty, [[4,6], [7,9], [10,14]], candidate, solve);

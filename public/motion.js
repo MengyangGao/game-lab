@@ -60,8 +60,14 @@ export function playMotion(root, level, before, after, action) {
       return;
     }
     const x = (from % level.n - to % level.n) * 100;
-    const y = (Math.floor(from / level.n) - Math.floor(to / level.n)) * 100;
-    animate(selector, [{translate: `${x}% ${y}%`}, {translate: '0% 0%'}], duration);
+    const sideView = token.classList.contains('side-token');
+    const y = (Math.floor(from / level.n) - Math.floor(to / level.n)) * (sideView ? 200 : 100);
+    const frames = [{translate: `${x}% ${y}%`}];
+    if (sideView && x && y) {
+      frames.push({translate: y < 0 ? `0% ${y}%` : `${x}% 0%`, offset: y < 0 ? .43 : .57});
+    }
+    frames.push({translate: '0% 0%'});
+    animate(selector, frames, duration + (sideView && x && y ? 100 : 0));
   };
   switch (action.type) {
     case 'rotate': {
@@ -145,9 +151,9 @@ export function playMotion(root, level, before, after, action) {
   }
 }
 
-export function connectGestures(root, {place, move}) {
+export function connectGestures(root, {place, move, turn}) {
   let gesture;
-  let blockClickUntil = 0;
+  let compatibilityClick;
 
   function finish() {
     if (!gesture) return;
@@ -157,11 +163,14 @@ export function connectGestures(root, {place, move}) {
   }
 
   root.addEventListener('pointerdown', event => {
+    compatibilityClick = null;
     if (!event.isPrimary || event.button !== 0) return;
     const piece = event.target.closest('[data-piece]');
-    const board = piece?.closest('.jigsaw-shell') ?? piece?.closest('.picture') ?? event.target.closest('.workbench .walk-board, .workbench .scapegoat-board');
-    if (!board) return;
-    gesture = {id: event.pointerId, x: event.clientX, y: event.clientY, board, piece};
+    const moveButton = event.target.closest('[data-move]:not(:disabled)');
+    const board = piece?.closest('.jigsaw-shell') ?? piece?.closest('.picture') ??
+      event.target.closest('.workbench .walk-board, .workbench .scapegoat-board');
+    if (!board && !moveButton) return;
+    gesture = {id: event.pointerId, x: event.clientX, y: event.clientY, board, piece, moveButton};
   });
 
   root.addEventListener('pointermove', event => {
@@ -187,12 +196,24 @@ export function connectGestures(root, {place, move}) {
 
   globalThis.addEventListener?.('pointerup', event => {
     if (!gesture || event.pointerId !== gesture.id) return;
-    const {piece, ghost, board, x, y} = gesture;
+    const {piece, ghost, board, x, y, moveButton} = gesture;
     finish();
     const target = document.elementFromPoint(event.clientX, event.clientY);
+    if (moveButton) {
+      compatibilityClick = {hash: location.hash, until: Date.now() + 180};
+      if (target?.closest('[data-move]') === moveButton && Math.hypot(event.clientX - x, event.clientY - y) < 18) {
+        move(moveButton.dataset.move);
+      }
+      return;
+    }
     if (piece) {
-      if (!ghost) return;
-      blockClickUntil = Date.now() + 100;
+      compatibilityClick = {hash: location.hash, until: Date.now() + 180};
+      if (!ghost) {
+        if (target?.closest('[data-piece]') === piece && Math.hypot(event.clientX - x, event.clientY - y) < 9) {
+          turn(Number(piece.dataset.piece));
+        }
+        return;
+      }
       const destination = target?.closest('[data-slot]');
       if (destination && board.contains(destination)) {
         place(Number(piece.dataset.piece), Number(destination.dataset.slot));
@@ -208,6 +229,12 @@ export function connectGestures(root, {place, move}) {
       if (floor && board.contains(floor)) move(Number(floor.dataset.floor));
     }
   });
+  root.addEventListener('click', event => {
+    const pending = compatibilityClick;
+    compatibilityClick = null;
+    if (!pending || pending.hash !== location.hash || Date.now() > pending.until || event.detail === 0) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
   globalThis.addEventListener?.('pointercancel', finish);
-  return () => Date.now() < blockClickUntil;
 }

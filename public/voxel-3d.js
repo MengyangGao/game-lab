@@ -4,6 +4,18 @@ import {placements, projection} from './games/voxel.js';
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const center = points => points.reduce((result, point) => result.map((value, i) => value + point[i] / points.length), [0, 0, 0]);
 
+const winding = points => points.reduce((sum, [x, y], i) => {
+  const [u, v] = points[(i + 1) % points.length];
+  return sum + x * v - y * u;
+}, 0);
+
+function contains(points, [x, y]) {
+  return points.every(([u, v], i) => {
+    const [a, b] = points[(i + 1) % points.length];
+    return (a - u) * (y - v) - (b - v) * (x - u) >= 0;
+  });
+}
+
 class VoxelScene {
   constructor(root, {level, state, selected, view, hint}) {
     this.root = root;
@@ -24,8 +36,8 @@ class VoxelScene {
 
   resize() {
     const rect = this.root.getBoundingClientRect();
-    this.width = Math.max(rect.width, 280);
-    this.height = Math.max(rect.height, 260);
+    this.width = Math.max(rect.width, 1);
+    this.height = Math.max(rect.height, 1);
     const ratio = Math.min(devicePixelRatio || 1, 2);
     this.canvas.width = this.width * ratio;
     this.canvas.height = this.height * ratio;
@@ -45,7 +57,7 @@ class VoxelScene {
     const rx = dx * cy - dy * sy;
     const ry = dx * sy + dy * cy;
     const depth = ry * cp + dz * sp;
-    const perspective = clamp(5.5 / (5.5 + depth * .4), .78, 1.15);
+    const perspective = clamp(5.5 / (5.5 - depth * .33), .78, 1.15);
     const scale = Math.min(this.width, this.height) / 4.25;
     return [this.width / 2 + rx * scale * perspective, this.height * .59 + (ry * sp - dz * cp) * scale * perspective, depth];
   }
@@ -108,16 +120,20 @@ class VoxelScene {
     const rows = this.level.count / 4;
     const output = [];
     const point = (column, row, offset = 0) => side === 0
-      ? [-2.1 - offset, .5 + column * 1.35, -.45 + row * 1.02]
-      : [-.55 + column * 1.35, -2.1 - offset, -.45 + row * 1.02];
-    const complete = projection(this.level, this.state)[side] === this.level.targets[side];
-    output.push({points: [point(0,0), point(2.7,0), point(2.7,rows), point(0,rows)], fill: complete ? '#e5bd4526' : '#bc9b4308', stroke: complete ? '#fff0a5' : '#e5bd59', width: complete ? 3 : 2});
+      ? [column - .5, -1.65 - offset, row - .5]
+      : [-1.65 - offset, column - .5, row - .5];
+    const projected = projection(this.level, this.state)[side];
+    const complete = projected === this.level.targets[side];
+    output.push({points: [point(-.12,-.12), point(2.12,-.12), point(2.12,rows+.12), point(-.12,rows+.12)], fill: complete ? '#e5bd4526' : '#bc9b4308', stroke: complete ? '#fff0a5' : '#e5bd59', width: complete ? 3 : 2});
     for (let row = 0; row < rows; row++) {
       for (let column = 0; column < 2; column++) {
         const required = Boolean(this.level.targets[side] & bit(row * 2 + column));
+        const matching = required && Boolean(projected & bit(row * 2 + column));
+        const extra = !required && Boolean(projected & bit(row * 2 + column));
         output.push({
-          points: [point(column+.08,row+.08,.005), point(column+1.27,row+.08,.005), point(column+1.27,row+.94,.005), point(column+.08,row+.94,.005)],
-          fill: required ? '#f4d36528' : '#4c726010', stroke: required ? '#ffe399' : '#7d955e', width: required ? 1.5 : .7
+          points: [point(column+.06,row+.06), point(column+.94,row+.06), point(column+.94,row+.94), point(column+.06,row+.94)],
+          fill: matching ? '#c5e5a069' : extra ? '#c6605b54' : required ? '#f4d36528' : '#4c726010',
+          stroke: matching ? '#e0ffd1' : extra ? '#e88a80' : required ? '#ffe399' : '#7d955e', width: required ? 1.5 : .7
         });
       }
     }
@@ -133,6 +149,9 @@ class VoxelScene {
     background.addColorStop(1, '#07131b00');
     context.fillStyle = background;
     context.fillRect(0,0,this.width,this.height);
+    const plinth = [[-1.7,-1.7,-.51],[1.78,-1.7,-.51],[1.78,1.78,-.51],[-1.7,1.78,-.51]];
+    this.polygon(plinth.map(([x,y,z]) => [x,y,z-.15]), '#091d22', '#365853', 1.8);
+    this.polygon(plinth, '#183730', '#779d75', 1.8, true);
     const items = [];
     for (let side = 0; side < 2; side++) {
       for (const item of this.plate(side)) items.push({...item, depth: this.project(center(item.points))[2]});
@@ -143,11 +162,15 @@ class VoxelScene {
       const filled = Boolean(this.state & bit(i));
       const ghost = available.includes(i);
       if (!filled && !ghost) continue;
-      for (const item of this.cube(i, !filled)) items.push({...item, ghost, i, depth: this.project(center(item.points))[2]});
+      for (const item of this.cube(i, !filled)) {
+        const screen = item.points.map(point => this.project(point).slice(0, 2));
+        if (winding(screen) < .1) continue;
+        items.push({...item, screen, ghost, i, depth: this.project(center(item.points))[2]});
+      }
     }
-    items.sort((a, b) => b.depth - a.depth);
+    items.sort((a, b) => a.depth - b.depth);
     for (const item of items) this.polygon(item.points, item.fill, item.stroke, item.width, item.inset);
-    this.renderHits(available);
+    this.renderHits(items.filter(item => item.screen));
     if (this.view.lastPlacement && performance.now() - this.view.lastPlacement.time < 420 && !this.freshTimer) {
       this.freshTimer = setTimeout(() => {
         this.freshTimer = null;
@@ -158,16 +181,24 @@ class VoxelScene {
     this.root.dataset.pitch = this.view.pitch.toFixed(3);
   }
 
-  renderHits(available) {
-    const buttons = [];
-    for (const i of indices(this.level.count)) {
-      const filled = Boolean(this.state & bit(i));
-      if (!filled && !available.includes(i)) continue;
-      const point = [i % 2, Math.floor(i / 2) % 2, Math.floor(i / 4) + .5];
-      const [x, y, depth] = this.project(point);
-      buttons.push(`<button type="button" class="voxel-hit ${this.selected === i ? 'selected' : ''} ${this.hint?.i === i ? 'marked' : ''}" style="left:${x/this.width*100}%;top:${y/this.height*100}%;z-index:${Math.round(100-depth*10)}" data-${filled ? 'base' : 'cube'}="${i}" aria-pressed="${filled && this.selected === i}" aria-label="${filled ? '选择' : '搭建'}第 ${Math.floor(i/4)+1} 层${filled ? '基座' : '资源'}方块"></button>`);
-    }
-    this.hitLayer.innerHTML = buttons.join('');
+  renderHits(faces) {
+    const accessible = new Set();
+    const polygons = faces.map(({i, ghost, screen}, index) => {
+      const center = screen.reduce(([x, y], [a, b]) => [x + a / screen.length, y + b / screen.length], [0, 0]);
+      const visible = !faces.slice(index + 1).some(face => face.i !== i && contains(face.screen, center));
+      const tabbable = visible && !accessible.has(i);
+      if (tabbable) accessible.add(i);
+      const points = screen.map(point => point.map(value => value.toFixed(2)).join(',')).join(' ');
+      return `<polygon points="${points}" class="voxel-hit ${this.hint?.i === i ? 'marked' : ''}"
+        data-${ghost ? 'cube' : 'base'}="${i}" data-visible="${visible}" role="button" tabindex="${tabbable ? 0 : -1}"
+        aria-hidden="${!tabbable}" aria-pressed="${!ghost && this.selected === i}" aria-label="${ghost ? '搭建资源方块' : '选择基座方块'} ${i + 1}"/>`;
+    });
+    this.hitLayer.innerHTML = `<svg viewBox="0 0 ${this.width} ${this.height}" role="group" aria-label="方块可见面">${polygons.join('')}</svg>`;
+  }
+
+  destroy() {
+    this.observer?.disconnect();
+    clearTimeout(this.freshTimer);
   }
 
   bind() {
@@ -200,6 +231,13 @@ class VoxelScene {
     };
     this.root.addEventListener('pointerup', finish);
     this.root.addEventListener('pointercancel', finish);
+    this.root.addEventListener('lostpointercapture', finish);
+    this.hitLayer.addEventListener('keydown', event => {
+      if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[role="button"]')) {
+        event.preventDefault();
+        event.target.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+      }
+    });
     if (globalThis.ResizeObserver) {
       this.observer = new ResizeObserver(() => this.resize());
       this.observer.observe(this.root);

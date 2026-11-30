@@ -34,7 +34,7 @@ function check(success, context) {
   if (!success) throw new Error(context);
 }
 
-const click = dataset => handlers.get('#app:click')({target: {closest: selector => selector === 'button' ? {dataset} : null}});
+const click = dataset => handlers.get('#app:click')({target: {closest: selector => selector.startsWith('button') ? {dataset} : null}});
 const command = name => click({command: name});
 const route = hash => {
   location.hash = hash;

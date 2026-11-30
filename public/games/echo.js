@@ -1,4 +1,4 @@
-import {indices, step, movement, shortest, choose, campaign} from './common.js';
+import {indices, movement, shortest, choose, campaign} from './common.js';
 
 export const actions = (_, state) => state?.failed ? [] : movement;
 const directions = actions().map(action => action.direction);
@@ -17,49 +17,70 @@ export function supported(level, state, i) {
   return !level.walls.includes(i) && !level.thorns?.includes(i);
 }
 
-function gravity(level, state, i) {
-  if (i < 0) return -1;
-  if (level.thorns?.includes(i)) return -1;
-  if (supported(level, state, i)) return i;
-  while (true) {
-    const below = i + level.n;
-    if (below >= level.n * (level.rows ?? level.n) || level.thorns?.includes(below)) return -1;
-    if (level.solids?.includes(below)) return i;
-    if (supported(level, state, below)) return below;
-    i = below;
+function fall(level, state, start) {
+  const path = [start];
+  for (let i = start; ; i += level.n) {
+    if (level.thorns?.includes(i)) return {at: -1, path};
+    if (supported(level, state, i) || level.solids?.includes(i + level.n)) return {at: i, path};
+    if (i + level.n >= level.n * (level.rows ?? level.n)) return {at: -1, path};
+    path.push(i + level.n);
   }
 }
 
-export function moveActor(level, state, i, direction) {
+function intent(level, i, direction) {
+  const column = i % level.n;
   if (direction === 'left' || direction === 'right') {
-    const next = step(i, level.n, direction);
-    return next < 0 || level.solids?.includes(next) ? -2 : gravity(level, state, next);
+    const offset = direction === 'right' ? 1 : -1;
+    if (column + offset < 0 || column + offset >= level.n || level.solids?.includes(i + offset)) return [];
+    return [i + offset];
   }
-  const next = step(i, level.n, direction);
-  if (next < 0 || level.solids?.includes(next)) return -2;
-  if (level.ladders?.includes(i) && level.ladders.includes(next)) return gravity(level, state, next);
-  return direction === 'down' ? gravity(level, state, next) : -2;
+  if (!level.ladders?.includes(i)) return [];
+  const stride = direction === 'up' ? -level.n : level.n;
+  const path = [];
+  for (let j = i + stride; level.ladders.includes(j) && !level.solids?.includes(j); j += stride) path.push(j);
+  return path;
+}
+
+export function moveActor(level, state, i, direction) {
+  if (!directions.includes(direction) || i < 0) return -2;
+  const path = intent(level, i, direction);
+  return path.length ? fall(level, state, path.at(-1)).at : -2;
 }
 
 export function reduce(level, state, action) {
   if (state.failed || action?.type !== 'move' || !directions.includes(action.direction)) return state;
+  const playerPath = intent(level, state.p, action.direction);
+  if (!playerPath.length) return state;
   const recording = state.queue.length < level.delay;
-  const attempted = moveActor(level, state, state.p, action.direction);
-  if (recording && attempted === -2) return state;
-  const p = attempted === -2 ? state.p : attempted;
-  if (p === -1) return {...state, p, queue: recording ? [...state.queue, action.direction] : state.queue, failed: true};
-  let shadow = state.shadow;
-  let cursor = state.cursor;
-  if (!recording && cursor < state.queue.length) {
-    shadow = moveActor(level, {...state, p}, shadow, state.queue[cursor]);
-    cursor++;
-    if (shadow === -1) return {...state, p, shadow, cursor, failed: true};
+  const queue = recording ? [...state.queue, action.direction] : state.queue;
+  const replay = !recording && state.cursor < queue.length;
+  const shadowPath = replay ? intent(level, state.shadow, queue[state.cursor]) : [];
+  const next = {...state, queue, cursor: state.cursor + Number(replay), p: playerPath.at(-1), shadow: shadowPath.at(-1) ?? state.shadow};
+  const active = queue.length === level.delay;
+  const touches = (one, two) => {
+    for (let i = 0; i < Math.max(one.length, two.length); i++) {
+      const a = one[Math.min(i, one.length - 1)];
+      const b = two[Math.min(i, two.length - 1)];
+      if (a === b || (i > 0 && a === two[Math.min(i - 1, two.length - 1)] &&
+          b === one[Math.min(i - 1, one.length - 1)])) return true;
+    }
+    return false;
+  };
+  if (!recording && touches([state.p, ...playerPath], [state.shadow, ...shadowPath])) return {...next, failed: true};
+  if (active && next.p === next.shadow) return {...next, failed: true};
+
+  // Resolve both falls against the same plate occupancy. Landing on or stepping
+  // off a controller can retract another floor, so settle until both stop.
+  while (true) {
+    const p = fall(level, next, next.p);
+    const shadow = active ? fall(level, next, next.shadow) : {at: next.shadow, path: []};
+    if (p.at < 0 || shadow.at < 0 || (active && touches(p.path, shadow.path))) {
+      return {...next, p: p.at, shadow: shadow.at, failed: true};
+    }
+    if (p.at === next.p && shadow.at === next.shadow) return next;
+    next.p = p.at;
+    next.shadow = shadow.at;
   }
-  const moved = {...state, p, shadow, cursor, queue: recording ? [...state.queue, action.direction] : state.queue};
-  const landedP = gravity(level, moved, p);
-  const landedShadow = recording ? shadow : gravity(level, moved, shadow);
-  const failed = landedP < 0 || landedShadow < 0 || landedP === landedShadow || (landedP === state.shadow && landedShadow === state.p);
-  return {p: landedP, shadow: landedShadow, queue: recording ? [...state.queue, action.direction] : state.queue, cursor, failed};
 }
 
 export const won = (level, state) => !state.failed && state.p === level.exit;
@@ -79,7 +100,7 @@ function baseRooms() {
       buttons: [{i: 1, color: 'yellow'}], panels: [{cells: [3], color: 'yellow', activeWhen: 'pressed'}]
     },
     {
-      n: 6, rows: 2, walls: [3, 4, 7, 8, 9, 10, 11], ladders: [0, 6], delay: 5, exit: 5,
+      n: 6, rows: 2, walls: [3, 4, 10, 11], ladders: [0, 6, 2, 8, 3, 9], delay: 5, exit: 5,
       buttons: [{i: 1, color: 'yellow'}, {i: 2, color: 'blue'}],
       panels: [{cells: [3], color: 'blue', activeWhen: 'pressed'}, {cells: [4], color: 'yellow', activeWhen: 'unpressed'}]
     }
@@ -123,15 +144,17 @@ function candidate(rand, difficulty) {
 export const generate = (seed, difficulty) => choose(seed, difficulty, [[3,6], [5,9], [7,14]], candidate, solve);
 export const levels = () => {
   const result = campaign({generate}, [
-    [0, 18, '圣火之路'], [0, 51, '脚下虚空'], [0, 303, '落层'],
+    [0, 18, '圣火之路'], [0, 51, '长梯'], [0, 303, '落层'],
     [1, 20, '按钮之后'], [1, 53, '错开一步'], [1, 304, '留在原地'],
-    [2, 21, '黄色踏板'], [2, 58, '蓝色踏板'], [2, 305, '两条时间线']
+    [2, 21, '黄色踏板'], [2, 58, '蓝色踏板'], [2, 1, '两条时间线']
   ]);
-  result[0].delay = 3;
-  result[0].buttons = [{i: 3, color: 'yellow'}];
-  result[0].par = solve(result[0], result[0].initial).length;
-  const swap = color => color === 'yellow' ? 'blue' : 'yellow';
-  result[7].buttons = result[7].buttons.map(button => ({...button, color: swap(button.color)}));
-  result[7].panels = result[7].panels.map(panel => ({...panel, color: swap(panel.color)}));
+  const open = [0, 1, 2, 3, 7, 13, 19, 20];
+  const ladder = {
+    ...result[1], n: 6, rows: 4, walls: indices(24).filter(i => !open.includes(i)),
+    ladders: [1, 7, 13, 19], delay: 4, exit: 3,
+    buttons: [{i: 20, color: 'yellow'}], panels: [{cells: [3], color: 'yellow', activeWhen: 'unpressed'}],
+    initial: {p: 19, shadow: 19, queue: [], cursor: 0, failed: false}
+  };
+  result[1] = {...ladder, par: solve(ladder, ladder.initial).length};
   return result;
 };

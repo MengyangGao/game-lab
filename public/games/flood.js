@@ -88,7 +88,8 @@ export function solve(level, state) {
       return true;
     }
     for (const {start, cells, borders} of regions) {
-      for (const color of borders) {
+      const options = borders.size || board[start] === target ? borders : [level.target];
+      for (const color of options) {
         path.push({type: 'paint', i: start, color});
         if (search(repaint(board, cells, color), remaining - 1)) return true;
         path.pop();

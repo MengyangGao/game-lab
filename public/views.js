@@ -74,19 +74,20 @@ function optical(level, state, preview, hint, selected) {
   const emitterPoint = sourcePoint(level.n, level.source);
   const emitter = `<g transform="translate(${emitterPoint.x} ${emitterPoint.y})"><ellipse cy="-42" rx="58" ry="58" fill="url(#${prefix}-light)"/><path d="M-27 0-20-22H20L27 0" fill="url(#${prefix}-brass)"/><path d="M0-99 20-66 0-27-20-66Z" fill="#5cb9a6" stroke="#c3ffe7" stroke-width="2"/><path d="M0-99V-27L-20-66Z" fill="#e3fff0" opacity=".4"/><circle cy="-59" r="6" fill="#f1ffe4" filter="url(#${prefix}-glow)"/></g>`;
   const scene = `${floorTiles(level.n, prefix)}${trackMarks}<g class="beam fired"><polyline class="beam-halo" points="${points}"/><polyline class="beam-core" pathLength="1" points="${points}"/></g>${walls}${sensors}${target}${emitter}${mirrors}`;
-  const buttons = preview ? '' : positions.flatMap((i, index) => {
+  const highlighted = hint?.type === 'shift' ? level.tracks?.[hint.i]?.mirror : hint?.i;
+  const active = highlighted ?? selected;
+  const buttons = preview ? '' : positions.map((i, index) => {
     const point = isoPoint(level.n, i);
-    const open = selected === index || hint?.i === index;
-    const body = `<button type="button" class="scene-hit optical-hit ${open ? 'selected' : ''}" style="${position(point)}" data-cell="${i}" data-mirror="${index}" aria-pressed="${selected === index}" aria-label="选择第 ${index + 1} 个承接器"></button>`;
-    if (!open) return [body];
-    return [body, ...[-1, 1].map(direction => `<button type="button" class="scene-hit rotate-hit ${direction < 0 ? 'rotate-left' : 'rotate-right'} ${hint?.type === 'rotate' && hint.i === index && hint.direction === direction ? 'marked' : ''}" style="left:${(point.x + direction * 29) / 8}%;top:${(point.y + 12) / 5.2}%" data-cell="${i}" data-rotate="${index}" data-direction="${direction}" aria-label="${direction < 0 ? '逆时针' : '顺时针'}旋转第 ${index + 1} 个承接器">${direction < 0 ? '↶' : '↷'}</button>`)];
-  }).join('') + (level.tracks ?? []).filter(track => selected === track.mirror || hint?.i === track.mirror).map((track) => {
-    const index = level.tracks.indexOf(track);
-    const i = positions[track.mirror];
-    const point = isoPoint(level.n, i);
-    return `<button type="button" class="scene-hit shift-hit ${hint?.type === 'shift' && hint.i === index ? 'marked' : ''}" style="left:${point.x / 8}%;top:${(point.y + 38) / 5.2}%" data-shift="${index}" aria-label="移动第 ${track.mirror + 1} 个承接器">⇄</button>`;
+    return `<button type="button" class="scene-hit optical-hit ${active === index ? 'selected' : ''}" style="${position(point)}" data-cell="${i}" data-mirror="${index}" aria-pressed="${active === index}" aria-label="选择第 ${index + 1} 个承接器"></button>`;
   }).join('');
-  return `<div class="board scene-board optical" style="--n:${level.n}">${atmosphere(prefix)}${sceneSvg(prefix, 'jade', scene)}${buttons}<span class="scene-caption">工造司 · 匣里流光</span><span class="scene-legend"><i></i>激发器<b></b>承接器</span></div>`;
+  const selectors = preview ? '' : `<div class="optical-select" aria-label="承接器列表">${positions.map((_, index) =>
+    `<button class="quiet ${highlighted === index ? 'marked' : ''}" type="button" data-pick-mirror="${index}" aria-label="承接器 ${index + 1}" aria-pressed="${active === index}">${index + 1}</button>`).join('')}</div>`;
+  const track = level.tracks?.findIndex(item => item.mirror === active) ?? -1;
+  const tools = preview || !Number.isInteger(active) ? '' : `<div class="optical-actions" aria-label="承接器操作">
+    ${[-1,1].map(direction => `<button type="button" class="quiet ${hint?.type === 'rotate' && direction === hint.direction ? 'marked' : ''}" data-rotate="${active}" data-direction="${direction}">${direction < 0 ? '逆时针' : '顺时针'} 45°</button>`).join('')}
+    ${track >= 0 ? `<button type="button" class="quiet ${hint?.type === 'shift' ? 'marked' : ''}" data-shift="${track}">移动承接器</button>` : ''}
+  </div>`;
+  return `<div class="optical-assembly"><div class="board scene-board optical" style="--n:${level.n}">${atmosphere(prefix)}${sceneSvg(prefix, 'jade', scene)}${buttons}<span class="scene-caption">工造司 · 匣里流光</span><span class="scene-legend"><i></i>激发器<b></b>承接器</span></div>${selectors}${tools}</div>`;
 }
 
 function pigment(level, state, preview, hint, selected) {

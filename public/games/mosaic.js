@@ -7,13 +7,14 @@ export function actions(level, state) {
   const count = size(level);
   return indices(count).flatMap(tile => [
     {type: 'turn', tile},
-    ...indices(count * 2).filter(slot => slot !== location(state, tile)).map(slot => ({type: 'place', tile, location: slot}))
+    ...indices(count * 2).filter(slot => slot !== location(state, tile) &&
+      (slot === tile || (slot >= count && (location(state, tile) >= count || !state.some(value => Math.floor(value / 4) === slot))))).map(slot => ({type: 'place', tile, location: slot}))
   ]);
 }
 
 export function reduce(level, state, action) {
   const {type, tile} = action ?? {};
-  if (type === 'collect') return state.map((value, index) => Math.floor(value / 4) < size(level) ? (size(level) + index) * 4 + value % 4 : value);
+  if (type === 'collect') return state.map((value, index) => (size(level) + index) * 4 + value % 4);
   if (!Number.isInteger(tile) || tile < 0 || tile >= size(level)) return state;
   const result = state.slice();
   if (type === 'turn') {
@@ -22,11 +23,19 @@ export function reduce(level, state, action) {
   }
   const destination = action.location;
   if (type !== 'place' || !Number.isInteger(destination) || destination < 0 || destination >= size(level) * 2) return state;
+  if (destination < size(level) && destination !== tile) return state;
   const from = location(state, tile);
   if (from === destination) return state;
   const occupant = state.findIndex((value, index) => index !== tile && location(state, index) === destination);
+  const count = size(level);
+  if (occupant >= 0 && destination >= count && from < count) return state;
   result[tile] = destination * 4 + state[tile] % 4;
-  if (occupant >= 0) result[occupant] = from * 4 + state[occupant] % 4;
+  if (occupant >= 0) {
+    const displaced = from >= count ? from : indices(count)
+      .map(i => i + count)
+      .find(slot => !state.some(value => Math.floor(value / 4) === slot));
+    result[occupant] = displaced * 4 + state[occupant] % 4;
+  }
   return result;
 }
 

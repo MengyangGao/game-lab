@@ -175,7 +175,7 @@ test('echo records directions, replays them and uses the altar as the only goal'
   for (let i = 0; i < 3; i++) state = echo.reduce(level, state, right);
   assert.equal(state.p, 3);
   assert.equal(state.queue.length, 3);
-  for (let i = 0; i < 3; i++) state = echo.reduce(level, state, right);
+  for (const action of [right, right, {type:'move', direction:'left'}, right]) state = echo.reduce(level, state, action);
   assert.equal(state.p, 11);
   assert.equal(state.shadow, 3);
   assert.equal(echo.won(level, state), true);
@@ -197,13 +197,15 @@ test('mosaic places tray pieces, swaps occupants and rotates individual tiles', 
   const initial = [16, 20, 24, 28];
   verify(mosaic, level, initial, 4);
   let state = mosaic.reduce(level, initial, {type: 'place', tile: 0, location: 0});
-  state = mosaic.reduce(level, state, {type: 'place', tile: 1, location: 0});
-  assert.deepEqual(state, [20, 0, 24, 28]);
+  assert.equal(mosaic.reduce(level, state, {type: 'place', tile: 1, location: 0}), state);
+  assert.equal(mosaic.reduce(level, state, {type: 'place', tile: 0, location: 5}), state);
+  state = mosaic.reduce(level, state, {type: 'place', tile: 0, location: 4});
+  assert.deepEqual(state, [16, 20, 24, 28]);
   for (let i = 0; i < 4; i++) state = mosaic.reduce(level, state, {type: 'turn', tile: 1});
-  assert.deepEqual(state, [20, 0, 24, 28]);
+  assert.deepEqual(state, [16, 20, 24, 28]);
   state = mosaic.reduce(level, state, {type: 'place', tile: 0, location: 0});
   state = mosaic.reduce(level, state, {type: 'collect'});
-  assert.ok(state.every(value => Math.floor(value / 4) >= 4));
+  assert.deepEqual(state.map(value => Math.floor(value / 4)), [4,5,6,7]);
 });
 
 test('echo distinguishes safe falls, fatal voids and ladder boundaries', () => {
@@ -219,19 +221,52 @@ test('echo distinguishes safe falls, fatal voids and ladder boundaries', () => {
   const thorns = {...level, thorns: [1]};
   assert.equal(echo.moveActor(thorns, initial, 0, 'right'), -1);
   const replay = {...initial, queue: ['right']};
-  const blocked = echo.reduce({...level, walls: [4, 7]}, replay, {type: 'move', direction: 'left'});
-  assert.equal(blocked.p, 0);
-  assert.equal(blocked.shadow, 1);
-  assert.equal(blocked.cursor, 1);
-  assert.equal(blocked.failed, false);
+  assert.equal(echo.reduce(level, replay, {type: 'move', direction: 'left'}), replay);
+  const blockedTape = {...initial, p: 5, queue: ['left']};
+  const moved = echo.reduce(level, blockedTape, {type: 'move', direction: 'left'});
+  assert.equal(moved.shadow, 0);
+  assert.equal(moved.cursor, 1);
+  assert.equal(echo.moveActor({n: 2, rows: 4, walls: [], ladders: [0,2,4,6]}, initial, 0, 'down'), 6);
 });
 
 test('echo changes both actors landing when a colored panel retracts', () => {
-  const level = {n: 3, walls: [3, 4, 5, 6, 7, 8], delay: 1, exit: 2, buttons: [{i: 0, color: 'yellow'}], panels: [{cells: [1], color: 'yellow', activeWhen: 'unpressed'}]};
+  const level = {n: 3, walls: [3, 4, 5, 6, 7, 8], delay: 2, exit: 2, buttons: [{i: 0, color: 'yellow'}], panels: [{cells: [1], color: 'yellow', activeWhen: 'pressed'}]};
   const initial = {p: 0, shadow: 0, queue: [], cursor: 0, failed: false};
   const state = echo.reduce(level, initial, {type: 'move', direction: 'right'});
   assert.equal(state.p, -1);
   assert.equal(state.failed, true);
   assert.equal(echo.supported(level, state, 1), false);
   assert.equal(echo.moveActor(level, state, 1, 'right'), 2);
+});
+
+test('audited regressions independent of campaign seeds', () => {
+  const optics = {n: 5, source: [1,-1,0], target: null, mirrors: [7,17], walls: [], sensors: [12,18]};
+  const initial = 2 | (1 << 3);
+  assert.deepEqual(mirror.solve(optics, initial), [{type:'rotate', i:1, direction:1}]);
+  const canvas = {n: 3, rows: 1, colors: 2, target: 0};
+  verify(flood, canvas, '1x1', 2);
+  const room = {n: 3, exit: 4, opening: 'right', walls: []};
+  const side = {p: 1, boxes: []};
+  assert.equal(crate.reduce(room, side, {type:'interact'}), side);
+  assert.equal(crate.won(room, crate.reduce(room, {p:3, boxes:[]}, {type:'interact'})), true);
+});
+
+test('plate pressed by replay is resolved before the player falls', () => {
+  const level = {n: 3, rows: 2, walls: [1,4], delay: 1, exit: 2,
+    buttons: [{i:3,color:'blue'}], panels: [{cells:[1],color:'blue',activeWhen:'pressed'}]};
+  const state = {p:0,shadow:4,queue:['left'],cursor:0,failed:false};
+  const next = echo.reduce(level,state,{type:'move',direction:'right'});
+  assert.equal(next.p,1);
+  assert.equal(next.shadow,3);
+  assert.equal(next.failed,false);
+});
+
+test('same-tick exchange is contact, following behind is not', () => {
+  const level = {n: 3, rows: 1, walls: [], delay: 1, exit: 2};
+  const right = {type:'move', direction:'right'};
+  const crossing = {p:0,shadow:1,queue:['left'],cursor:0,failed:false};
+  assert.equal(echo.reduce(level,crossing,right).failed,true);
+  const following = {p:1,shadow:0,queue:['right'],cursor:0,failed:false};
+  const next = echo.reduce(level,following,right);
+  assert.deepEqual([next.p,next.shadow,next.failed],[2,1,false]);
 });

@@ -8,6 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 URL = os.environ.get("GAME_LAB_URL", "http://127.0.0.1:8174/")
 SCREENSHOTS = os.environ.get("GAME_LAB_SCREENSHOTS")
 GAMES = ["mirror", "flood", "crate", "voxel", "mosaic", "echo", "relay"]
+FULL_GAMES = os.environ.get('GAME_LAB_ACCEPT_GAMES', ','.join(GAMES)).split(',')
 
 
 def no_overflow(page):
@@ -25,6 +26,119 @@ def screenshots(page, name, target_element=None):
             target_element.screenshot(path=path)
 
 
+def visible_face(page, selector, touch=False):
+    stage = page.locator(".voxel-3d-stage")
+    stage.scroll_into_view_if_needed()
+    point = page.evaluate("""selector => {
+      for (const face of document.querySelectorAll(selector)) {
+        const points = Array.from(face.points);
+        const matrix = face.getScreenCTM();
+        if (!matrix) continue;
+        const center = points.reduce((a, p) => [a[0] + p.x / points.length, a[1] + p.y / points.length], [0,0]);
+        for (const [x,y] of [center, ...points.map(p => [(p.x + center[0]) / 2, (p.y + center[1]) / 2])]) {
+          const p = new DOMPoint(x,y).matrixTransform(matrix);
+          if (document.elementFromPoint(p.x,p.y)?.matches(selector)) return [p.x,p.y];
+        }
+      }
+      return null;
+    }""", selector)
+    if not point:
+        return False
+    (page.touchscreen.tap if touch else page.mouse.click)(*point)
+    return True
+
+
+def gesture(page, start, end, cdp=None):
+    if cdp is None:
+        page.mouse.move(*start)
+        page.mouse.down()
+        page.mouse.move(*end, steps=6)
+        page.mouse.up()
+        return
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": start[0], "y": start[1]}]})
+    for ratio in (.25, .5, .75, 1):
+        x, y = [a + (b - a) * ratio for a,b in zip(start,end)]
+        cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y}]})
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+
+
+def midpoint(locator):
+    locator.scroll_into_view_if_needed()
+    bounds = locator.bounding_box()
+    return [bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2]
+
+
+def solve_by_controls(page, game, level, plan, cdp=None):
+    print(f"{'Touch' if cdp is not None else 'Desktop'} {game}/{level}", flush=True)
+    page.goto(f"{URL}#{game}/{level}")
+    expect(page.locator(".level-grid a[aria-current]")).to_have_attribute("href", f"#{game}/{level}")
+    touch = cdp is not None
+    if touch:
+        page.evaluate("window.scrollTo(0, 0)")
+
+    def press(selector):
+        element = page.locator(selector)
+        if not touch:
+            element.click()
+            return
+        x, y = midpoint(element)
+        expect(element).to_be_in_viewport()
+        page.wait_for_function("([selector,x,y]) => document.elementFromPoint(x,y)?.closest(selector)", arg=[selector, x, y])
+        page.touchscreen.tap(x, y)
+
+    for cursor, action in enumerate(plan['actions'], 1):
+        kind = action["type"]
+        if kind == "move":
+            press(f"[data-move='{action['direction']}']")
+        elif kind == "interact":
+            press("[data-interact]")
+        elif kind == "rotate":
+            press(f"[data-pick-mirror='{action['i']}']")
+            press(f"[data-rotate='{action['i']}'][data-direction='{action['direction']}']")
+        elif kind == "shift":
+            press(f"[data-pick-mirror='{plan['tracks'][action['i']]}']")
+            press(f"[data-shift='{action['i']}']")
+        elif kind == "toggle":
+            press(f"[data-cell='{action['i']}']")
+        elif kind == "paint":
+            press(f"[data-color='{action['color']}']")
+            press(f"[data-cell='{action['i']}']")
+        elif kind == "turn":
+            press(f"[data-piece='{action['tile']}']")
+        elif kind == "place":
+            picked = page.locator(f"[data-piece='{action['tile']}']")
+            slot = page.locator(f".jigsaw-picture > [data-slot='{action['location']}']")
+            gesture(page, midpoint(picked), midpoint(slot), cdp)
+        elif kind == "cube":
+            target = action["i"]
+            placed = False
+            for _ in range(8):
+                for base in [target - 4, target ^ 1, target ^ 2]:
+                    if base >= 0 and visible_face(page, f"[data-base='{base}']", touch):
+                        if visible_face(page, f"[data-cube='{target}']", touch):
+                            placed = True
+                            break
+                if placed:
+                    break
+                x, y = midpoint(page.locator(".voxel-3d-stage"))
+                gesture(page, (x - 25, y + 25), (x + 55, y + 39), cdp)
+            assert placed, (game, level, cursor, target)
+        else:
+            raise AssertionError(action)
+        expect(page.locator(".stats"), f"{page.url} action {cursor}: {action}").to_contain_text(re.compile(rf"(?<!\d){cursor} 步"))
+    expect(page.locator(".clear-overlay")).to_be_visible()
+
+
+def action_plans(page):
+    return page.evaluate("""async () => {
+        const {campaign} = await import('./campaign.js');
+        const sources = {mirror:'mirror', flood:'flood', crate:'crate', voxel:'voxel', mosaic:'mosaic', echo:'echo', relay:'switch'};
+        return Object.fromEntries(await Promise.all(Object.entries(sources).map(async ([game,file]) => {
+          const engine = await import('./games/' + file + '.js');
+          return [game, campaign[game].map(level => ({actions:engine.solve(level,level.initial),tracks:level.tracks?.map(track=>track.mirror)}))];
+        })));
+    }""")
+
 with sync_playwright() as playwright:
     browser_type = os.environ.get("GAME_LAB_BROWSER", "chromium")
     browser_options = {}
@@ -33,6 +147,7 @@ with sync_playwright() as playwright:
     browser = getattr(playwright, browser_type).launch(**browser_options)
     desktop = browser.new_context(viewport={"width": 1440, "height": 1000})
     page = desktop.new_page()
+    page.set_default_timeout(7500)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(URL)
@@ -114,21 +229,17 @@ with sync_playwright() as playwright:
     page.goto(f"{URL}#echo/1")
     expect(page.locator("[data-move='wait']")).to_have_count(0)
     expect(page.locator(".panel-yellow").first).to_be_visible()
-    for moves in range(1, 7):
-        page.keyboard.press("d")
-        expect(page.locator(".stats")).to_contain_text(f"{moves} 步")
-    expect(page.get_by_text("挑战成功", exact=True)).to_be_visible()
-    expect(page.locator("[data-token='player-token']")).to_have_attribute("data-position", "11")
+    page.keyboard.press("w")
+    expect(page.locator(".stats")).to_contain_text("0 步")
 
     page.goto(f"{URL}#voxel/1")
     expect(page.locator("[data-cube]")).to_have_count(0)
     inventory = page.locator(".voxel-inventory strong").inner_text()
-    page.locator("[data-base='2']").click()
-    expect(page.locator("[data-cube]").first).to_be_visible()
-    expect(page.locator(".stats")).to_contain_text("0 步")
-    page.locator("[data-cube]").first.click()
+    assert visible_face(page, "[data-base='2']")
+    assert visible_face(page, "[data-cube]")
     expect(page.locator(".stats")).to_contain_text("1 步")
     expect(page.locator(".voxel-inventory strong")).not_to_have_text(inventory)
+    page.get_by_role("button", name="撤销").click()
     yaw = page.locator(".voxel-3d-stage").get_attribute("data-yaw")
     bounds = page.locator(".voxel-3d-stage").bounding_box()
     page.mouse.move(bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2)
@@ -136,7 +247,7 @@ with sync_playwright() as playwright:
     page.mouse.move(bounds["x"] + bounds["width"] / 2 + 90, bounds["y"] + bounds["height"] / 2, steps=5)
     page.mouse.up()
     expect(page.locator(".voxel-3d-stage")).not_to_have_attribute("data-yaw", yaw)
-    expect(page.locator(".stats")).to_contain_text("1 步")
+    expect(page.locator(".stats")).to_contain_text("0 步")
 
     page.goto(f"{URL}#flood/1")
     expect(page.locator(".pigment-blocked").first).to_be_visible()
@@ -173,10 +284,22 @@ with sync_playwright() as playwright:
     page.goto(f"{URL}#echo/4")
     expect(page.locator(".scapegoat-board")).to_be_visible()
     assert not errors, errors
+    plans = None
+    if os.environ.get("GAME_LAB_FULL_ACCEPTANCE") == "1":
+        desktop.set_offline(False)
+        plans = action_plans(page)
+        page.evaluate("localStorage.removeItem('game-lab.v1')")
+        page.goto(URL)
+        page.reload()
+        for game in FULL_GAMES:
+            for level, actions in enumerate(plans[game], 1):
+                solve_by_controls(page, game, level, actions)
+            print("Desktop controls:", game, "9/9", flush=True)
     desktop.close()
 
     mobile = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=browser_type != "firefox")
     phone = mobile.new_page()
+    phone.set_default_timeout(7500)
     phone.goto(URL)
     expect(phone.locator(".card")).to_have_count(7)
     screenshots(phone, "mobile-home")
@@ -227,6 +350,15 @@ with sync_playwright() as playwright:
                 phone.get_by_role("button", name=text, exact=True).click()
         expect(phone.get_by_text("挑战成功", exact=True)).to_be_visible()
         no_overflow(phone)
+    if plans is not None and browser_type == "chromium":
+        phone.evaluate("localStorage.removeItem('game-lab.v1')")
+        phone.goto(URL)
+        phone.reload()
+        cdp = mobile.new_cdp_session(phone)
+        for game in FULL_GAMES:
+            for level, actions in enumerate(plans[game], 1):
+                solve_by_controls(phone, game, level, actions, cdp)
+            print("Touch controls:", game, "9/9", flush=True)
     mobile.close()
     browser.close()
     print("PASS desktop/touch, drag, paint, movement, model rotation, seven games, saving, layout, and offline restart")

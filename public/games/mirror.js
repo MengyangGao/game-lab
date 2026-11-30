@@ -23,7 +23,7 @@ export function trace(level, state) {
   const seen = new Set();
   const lit = new Set();
   let receiver = !Number.isInteger(target);
-  let firstMirror = -1;
+  const encountered = new Set();
   while (true) {
     row += dr[direction];
     column += dc[direction];
@@ -40,11 +40,11 @@ export function trace(level, state) {
     }
     const mirror = positions.indexOf(i);
     if (mirror !== -1) {
-      if (firstMirror < 0) firstMirror = mirror;
+      encountered.add(mirror);
       direction = reflect(direction, orientation(state, mirror));
     }
   }
-  return {path, lit, firstMirror, won: receiver && lit.size === sensors.length};
+  return {path, lit, encountered, won: receiver && lit.size === sensors.length};
 }
 
 export function actions(level) {
@@ -69,9 +69,9 @@ export function reduce(level, state, action) {
 export function solve(level, state) {
   if (trace(level, state).won) return [];
   const focused = (level, state) => {
-    const {firstMirror} = trace(level, state);
+    const {encountered} = trace(level, state);
     return [
-      ...(firstMirror < 0 ? [] : [{type: 'rotate', i: firstMirror, direction: -1}, {type: 'rotate', i: firstMirror, direction: 1}]),
+      ...[...encountered].flatMap(i => [{type: 'rotate', i, direction: -1}, {type: 'rotate', i, direction: 1}]),
       ...(level.tracks ?? []).map((_, i) => ({type: 'shift', i}))
     ];
   };
@@ -83,7 +83,6 @@ function candidate(rand, difficulty) {
   const occupied = new Set();
   const route = [];
   const mirrors = [];
-  let solution = 0;
   const start = rand(n);
   let row = start;
   let column = -1;
@@ -111,7 +110,6 @@ function candidate(rand, difficulty) {
     const next = reflect(direction, angle);
     if (next === direction || next === (direction + 4) % 8) return null;
     mirrors.push(end);
-    solution |= angle << (turn * 3);
     direction = next;
   }
   const sensorOptions = route.slice(0, -1).filter(i => !mirrors.includes(i));
