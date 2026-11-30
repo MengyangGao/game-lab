@@ -5,8 +5,17 @@ const dc = [1, 0, -1, 0];
 const slash = [3, 2, 1, 0];
 const backslash = [1, 0, 3, 2];
 
+export function mirrorPositions(level, state) {
+  const positions = level.mirrors.slice();
+  for (const [index, track] of (level.tracks ?? []).entries()) {
+    positions[track.mirror] = track.cells[state & bit(level.mirrors.length + index) ? 1 : 0];
+  }
+  return positions;
+}
+
 export function trace(level, state) {
-  const {n, source, target, mirrors, walls, sensors} = level;
+  const {n, source, target, walls, sensors} = level;
+  const positions = mirrorPositions(level, state);
   let [row, column, direction] = source;
   const path = [[row, column]];
   const seen = new Set();
@@ -22,31 +31,37 @@ export function trace(level, state) {
     seen.add(key);
     if (sensors.includes(i)) lit.add(i);
     if (i === target) return {path, lit, won: lit.size === sensors.length};
-    const mirror = mirrors.indexOf(i);
+    const mirror = positions.indexOf(i);
     if (mirror !== -1) direction = (state & bit(mirror) ? backslash : slash)[direction];
   }
   return {path, lit, won: false};
 }
 
 export function actions(level) {
-  return level.mirrors.map((_, i) => ({type: 'rotate', i}));
+  return [
+    ...level.mirrors.map((_, i) => ({type: 'rotate', i})),
+    ...(level.tracks ?? []).map((_, i) => ({type: 'shift', i}))
+  ];
 }
 
 export function reduce(level, state, action) {
   const i = action?.i;
-  return action?.type === 'rotate' && Number.isInteger(i) && i >= 0 && i < level.mirrors.length
-    ? state ^ bit(i) : state;
+  if (!Number.isInteger(i) || i < 0) return state;
+  if (action?.type === 'rotate' && i < level.mirrors.length) return state ^ bit(i);
+  if (action?.type === 'shift' && i < (level.tracks ?? []).length) return state ^ bit(level.mirrors.length + i);
+  return state;
 }
 
 export function solve(level, state) {
   let best = null;
   let distance = Infinity;
-  for (let layout = 0; layout < bit(level.mirrors.length); layout++) {
+  const count = level.mirrors.length + (level.tracks ?? []).length;
+  for (let layout = 0; layout < bit(count); layout++) {
     const difference = state ^ layout;
     const moves = popcount(difference);
     if (moves >= distance || !trace(level, layout).won) continue;
     distance = moves;
-    best = actions(level).filter(action => difference & bit(action.i));
+    best = actions(level).filter(action => difference & bit(action.type === 'shift' ? level.mirrors.length + action.i : action.i));
   }
   return best;
 }
@@ -93,14 +108,21 @@ function candidate(rand, difficulty) {
   const take = () => empty.splice(rand(empty.length), 1)[0];
   for (let i = 0; i < difficulty + 1; i++) mirrors.push(take());
   const walls = Array.from({length: 2 + difficulty * 2}, take);
+  const tracks = [];
+  for (let i = 0; i < difficulty; i++) {
+    const original = mirrors[i];
+    const displaced = take();
+    mirrors[i] = displaced;
+    tracks.push({mirror: i, cells: [displaced, original]});
+  }
   const initial = solution ^ (bit(2 + difficulty) - 1);
-  return {n, source: [start, -1, 0], target, mirrors, walls, sensors, initial};
+  return {n, source: [start, -1, 0], target, mirrors, walls, sensors, tracks, initial};
 }
 
-export const generate = (seed, difficulty) => choose(seed, difficulty, [[2,2], [3,3], [4,4]], candidate, solve);
+export const generate = (seed, difficulty) => choose(seed, difficulty, [[2,2], [4,5], [5,7]], candidate, solve);
 export const won = (level, state) => trace(level, state).won;
 export const levels = () => campaign({generate}, [
   [0, 24, '初次折射'], [0, 86, '窗边微光'], [0, 298, '折返廊道'],
-  [1, 12, '唤醒感光器'], [1, 73, '侧光'], [1, 682, '石阵间隙'],
+  [1, 12, '移动承接器'], [1, 73, '侧光'], [1, 682, '石阵间隙'],
   [2, 6, '双重校准'], [2, 183, '光路回旋'], [2, 817, '暗室传输']
 ]);

@@ -1,4 +1,5 @@
 import {isoPoint, VIEW_HEIGHT, VIEW_WIDTH} from './scene.js';
+import {mirrorPositions} from './games/mirror.js';
 
 const ease = 'cubic-bezier(.22,.76,.28,1)';
 
@@ -34,6 +35,22 @@ export function playMotion(root, level, before, after, action) {
       animate('.beam-core', [{opacity: .25}, {opacity: 1}], 400, 130);
       break;
     }
+    case 'shift': {
+      const track = level.tracks[action.i];
+      const beforePositions = mirrorPositions(level, before);
+      const afterPositions = mirrorPositions(level, after);
+      const start = isoPoint(level.n, beforePositions[track.mirror]);
+      const end = isoPoint(level.n, afterPositions[track.mirror]);
+      const board = root.querySelector('.scene-board');
+      if (board) {
+        const rect = board.getBoundingClientRect();
+        const x = (start.x - end.x) / VIEW_WIDTH * rect.width;
+        const y = (start.y - end.y) / VIEW_HEIGHT * rect.height;
+        animate(`[data-mirror-index="${track.mirror}"]`, [{translate: `${x}px ${y}px`}, {translate: '0 0'}], 430);
+      }
+      animate('.beam-core', [{opacity: .2}, {opacity: 1}], 420, 180);
+      break;
+    }
     case 'fire': {
       animate('.beam-core', [{strokeDashoffset: '1'}, {strokeDashoffset: '0'}], 650);
       animate('.beam-halo', [{opacity: 0}, {opacity: .25}], 650);
@@ -65,26 +82,19 @@ export function playMotion(root, level, before, after, action) {
         slide(`[data-token="crate-token"][data-position="${moved}"]`, pushed, moved, 390);
         animate(`[data-token="crate-token"][data-position="${moved}"]`, [{filter: 'brightness(.82)'}, {filter: 'brightness(1)'}], 390);
       }
-      if (after.failed) animate('.walk-board', [{filter: 'brightness(1.5) saturate(.4)'}, {filter: 'none'}], 450);
+      if (after.failed) animate('.walk-board, .scapegoat-board', [{filter: 'brightness(1.5) saturate(.4)'}, {filter: 'none'}], 450);
       break;
     }
-    case 'swap':
-      slide(`[data-piece="${action.i}"]`, action.j, action.i, 340);
-      slide(`[data-piece="${action.j}"]`, action.i, action.j, 340);
+    case 'place':
+      animate(`[data-piece="${action.tile}"]`, [{scale: '1.14', filter: 'brightness(1.35)'}, {scale: '1', filter: 'brightness(1)'}], 300);
       break;
-    case 'turn': {
-      const prior = before[action.i] % 4 * 90;
-      animate(`[data-piece="${action.i}"] svg`, [{transform: `rotate(${prior}deg) scale(.88)`}, {transform: `rotate(${prior + 90}deg) scale(1)`}], 330);
+    case 'turn':
+      animate(`[data-piece="${action.tile}"]`, [{transform: 'rotate(-90deg) scale(.88)'}, {transform: 'rotate(0) scale(1)'}], 330);
       break;
-    }
     case 'toggle':
       for (let i = 0; i < level.n ** 2; i++) {
         if ((before ^ after) & (1 << i)) animate(`[data-cell="${i}"]`, [{filter: 'brightness(.65)'}, {filter: 'none'}], 320);
       }
-      break;
-    case 'relay':
-      animate(`[data-relay="${action.i}"]`, [{scale: '.72', opacity: .45}, {scale: '1', opacity: 1}], 360);
-      animate('.circuit-wires', [{opacity: .15}, {opacity: 1}], 440);
       break;
     case 'cube':
       animate(`[data-cube="${action.i}"]`, [{scale: '.8'}, {scale: '1'}], 230);
@@ -93,7 +103,7 @@ export function playMotion(root, level, before, after, action) {
   }
 }
 
-export function connectGestures(root, {swap, move}) {
+export function connectGestures(root, {place, move}) {
   let gesture;
   let blockClickUntil = 0;
 
@@ -107,7 +117,7 @@ export function connectGestures(root, {swap, move}) {
   root.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
     const piece = event.target.closest('[data-piece]');
-    const board = piece?.closest('.picture') ?? event.target.closest('.workbench .walk-board');
+    const board = piece?.closest('.jigsaw-shell') ?? piece?.closest('.picture') ?? event.target.closest('.workbench .walk-board, .workbench .scapegoat-board');
     if (!board) return;
     gesture = {id: event.pointerId, x: event.clientX, y: event.clientY, board, piece};
   });
@@ -141,9 +151,9 @@ export function connectGestures(root, {swap, move}) {
     if (piece) {
       if (!ghost) return;
       blockClickUntil = Date.now() + 100;
-      const destination = target?.closest('[data-piece]');
-      if (destination && destination !== piece && board.contains(destination)) {
-        swap(Number(piece.dataset.piece), Number(destination.dataset.piece));
+      const destination = target?.closest('[data-slot]');
+      if (destination && board.contains(destination)) {
+        place(Number(piece.dataset.piece), Number(destination.dataset.slot));
       }
       return;
     }

@@ -1,59 +1,75 @@
 import {indices, choose, campaign} from './common.js';
 
-export function actions(level) {
-  return indices(level.n ** 2).flatMap((i, _, all) => [
-    {type: 'turn', i}, ...all.slice(i + 1).map(j => ({type: 'swap', i, j}))
+const size = level => level.n ** 2;
+const location = (state, tile) => Math.floor(state[tile] / 4);
+
+export function actions(level, state) {
+  const count = size(level);
+  return indices(count).flatMap(tile => [
+    {type: 'turn', tile},
+    ...indices(count * 2).filter(slot => slot !== location(state, tile)).map(slot => ({type: 'place', tile, location: slot}))
   ]);
 }
 
 export function reduce(level, state, action) {
-  const valid = i => Number.isInteger(i) && i >= 0 && i < state.length;
-  const {type, i, j} = action ?? {};
-  if (!valid(i)) return state;
+  const {type, tile} = action ?? {};
+  if (!Number.isInteger(tile) || tile < 0 || tile >= size(level)) return state;
   const result = state.slice();
   if (type === 'turn') {
-    result[i] = state[i] % 4 === 3 ? state[i] - 3 : state[i] + 1;
-  } else if (type === 'swap' && valid(j) && j !== i) {
-    [result[i], result[j]] = [state[j], state[i]];
-  } else return state;
+    result[tile] = state[tile] % 4 === 3 ? state[tile] - 3 : state[tile] + 1;
+    return result;
+  }
+  const destination = action.location;
+  if (type !== 'place' || !Number.isInteger(destination) || destination < 0 || destination >= size(level) * 2) return state;
+  const from = location(state, tile);
+  if (from === destination) return state;
+  const occupant = state.findIndex((value, index) => index !== tile && location(state, index) === destination);
+  result[tile] = destination * 4 + state[tile] % 4;
+  if (occupant >= 0) result[occupant] = from * 4 + state[occupant] % 4;
   return result;
 }
 
-export const won = (_, state) => state.every((tile, i) => tile === i * 4);
+export const won = (level, state) => state.every((value, tile) => value === tile * 4);
 
 export function solve(level, state) {
   const result = [];
-  for (let i = 0; i < state.length; i++) {
-    const j = state.findIndex(tile => Math.floor(tile / 4) === i);
-    if (j !== i) {
-      const swap = {type: 'swap', i, j};
-      state = reduce(level, state, swap);
-      result.push(swap);
+  const working = state.slice();
+  for (let tile = 0; tile < size(level); tile++) {
+    if (location(working, tile) !== tile) {
+      const action = {type: 'place', tile, location: tile};
+      working.splice(0, working.length, ...reduce(level, working, action));
+      result.push(action);
     }
-    for (let turns = state[i] % 4; turns > 0 && turns < 4; turns++) result.push({type: 'turn', i});
+    while (working[tile] % 4) {
+      const action = {type: 'turn', tile};
+      working.splice(0, working.length, ...reduce(level, working, action));
+      result.push(action);
+    }
   }
   return result;
 }
 
 function candidate(rand, difficulty) {
   const n = difficulty === 0 ? 2 : 3;
-  const art = rand(8);
-  const level = {n, art};
-  let initial = indices(n ** 2).map(i => i * 4);
-  for (let move = 0; move < 2 + difficulty * 2; move++) {
-    const i = rand(initial.length);
-    const j = (i + 1 + rand(initial.length - 1)) % initial.length;
-    initial = reduce(level, initial, {type: 'swap', i, j});
+  const count = n * n;
+  const level = {n, art: rand(8)};
+  let initial = indices(count).map(tile => (count + tile) * 4);
+  for (let move = 0; move < count * 2; move++) {
+    const tile = rand(count);
+    const slot = count + rand(count);
+    initial = reduce(level, initial, {type: 'place', tile, location: slot});
   }
-  for (let i = 0; i < difficulty + 1; i++) {
-    initial = reduce(level, initial, {type: 'turn', i: rand(initial.length)});
+  for (let turn = 0; turn < 1 + difficulty * 2; turn++) {
+    const tile = rand(count);
+    const turns = 1 + rand(3);
+    for (let i = 0; i < turns; i++) initial = reduce(level, initial, {type: 'turn', tile});
   }
   return {...level, initial};
 }
 
-export const generate = (seed, difficulty) => choose(seed, difficulty, [[3,5],[6,9],[10,14]], candidate, solve);
+export const generate = (seed, difficulty) => choose(seed, difficulty, [[5,8], [10,16], [14,22]], candidate, solve);
 export const levels = () => campaign({generate}, [
-  [0, 17, '碎片'], [0, 81, '拼回清晨'], [0, 819, '缺一角的天'],
-  [1, 27, '留影'], [1, 82, '折叠的画面'], [1, 820, '沿着轨迹'],
-  [2, 37, '越过边缘'], [2, 83, '重叠的轨道'], [2, 821, '梦醒时分']
+  [0, 17, '初入梦境'], [0, 81, '折纸飞鸟'], [0, 819, '夜色回廊'],
+  [1, 27, '漂浮阶梯'], [1, 82, '鎏金穹顶'], [1, 820, '群星之间'],
+  [2, 37, '梦中楼阁'], [2, 83, '月相轮回'], [2, 821, '梦醒时分']
 ]);

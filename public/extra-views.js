@@ -38,7 +38,7 @@ function walkBoard(level, state, preview, hint, hasEcho) {
   const tokens = [
     ...(state.boxes ?? []).map(i => entity(level.n, i, 'crate-token', crate(prefix), '军械箱', 'data-token="crate-token"')),
     ...(hasEcho && state.queue.length >= level.delay ? [entity(level.n, state.shadow, 'echo-token', person(prefix, true), '黑暗中的自己', 'data-token="echo-token"')] : []),
-    ...(!hasEcho && state.p !== level.exit ? [entity(level.n, level.exit, 'rescue-token', traveler(prefix, true), '等待救援的受困者')] : []),
+    ...(!hasEcho && state.p !== level.exit ? [entity(level.n, level.exit, 'rescue-token', traveler(prefix, true), '等待救援的希莉儿')] : []),
     ...(hasEcho ? [entity(level.n, level.exit, 'altar-token', altar(prefix, state.p === level.exit), '祭坛')] : []),
     entity(level.n, state.p, 'player-token', hasEcho ? person(prefix) : traveler(prefix), hasEcho ? '持火的自己' : '开拓者', 'data-token="player-token"')
   ].join('');
@@ -54,7 +54,30 @@ function walkBoard(level, state, preview, hint, hasEcho) {
   return `<div class="walk-scene"><div class="board scene-board walk-board ${hasEcho ? 'omen-board' : 'belobog-board'}" style="--n:${level.n}" ${preview ? 'aria-hidden="true"' : 'aria-label="机关移动区域"'}>${atmosphere(prefix, hasEcho ? '#d2a959' : '#8aa6c0')}${sceneSvg(prefix, tone, content)}${floorHits}${tokens}<span class="scene-caption">${hasEcho ? '翁法罗斯 · 命运回廊' : '雅利洛-Ⅵ · 边缘通路'}</span></div>${preview ? '' : `${timeline}<div class="direction-pad">${buttons}</div>`}</div>`;
 }
 
-function isometric(level, state, view = 0) {
+function scapegoatBoard(level, state, preview, hint) {
+  const prefix = 'omen';
+  const recording = state.queue.length < level.delay;
+  const cells = indices(level.n ** 2).map(i => {
+    const gap = level.walls.includes(i);
+    const classes = `scapegoat-cell ${gap ? 'gap' : 'platform'} ${i === level.plate ? 'plate' : ''} ${i === level.exit ? 'exit' : ''}`;
+    return preview ? `<span class="${classes}"></span>` : `<button type="button" class="${classes}" data-floor="${i}" aria-label="第 ${Math.floor(i / level.n) + 1} 层第 ${i % level.n + 1} 个位置"></button>`;
+  }).join('');
+  const token = (kind, i, content, label) => i < 0 ? '' : `<span class="side-token ${kind}" data-token="${kind}" data-position="${i}" style="--row:${Math.floor(i / level.n)};--col:${i % level.n}" role="img" aria-label="${label}">${content}</span>`;
+  const buttons = echo.actions().map(({direction}) => `<button type="button" class="quiet move-button ${hint?.direction === direction ? 'marked' : ''}" data-move="${direction}" aria-label="${directionNames[direction]}" ${state.failed ? 'disabled' : ''}><span>${arrows[direction]}</span><small>${direction === 'wait' ? '等待' : ''}</small></button>`).join('');
+  const timeline = `<div class="timeline"><div class="timeline-label"><span>${recording ? '命运的脚步' : state.cursor < level.delay ? '黑暗复现' : '黑暗停驻'}</span><strong>${recording ? level.delay - state.queue.length : Math.max(level.delay - state.cursor, 0)}</strong></div><ol>${indices(level.delay).map(i => `<li class="${!recording && state.cursor === i ? 'current' : ''} ${!recording && state.cursor > i ? 'played' : ''}" aria-label="${directionNames[state.queue[i]] ?? '待记录'}">${arrows[state.queue[i]] ?? '·'}</li>`).join('')}</ol></div>`;
+  return `<div class="scapegoat-shell"><div class="board scapegoat-board" style="--n:${level.n}"><svg width="0" height="0" aria-hidden="true">${defs(prefix, 'gold')}</svg><div class="omen-moon"></div><i class="hanging-chain one"></i><i class="hanging-chain two"></i><div class="scapegoat-grid">${cells}${token('altar-token', level.exit, altar(prefix, state.p === level.exit), '祭坛')}${!recording ? token('echo-token', state.shadow, person(prefix, true), '黑暗中的自己') : ''}${token('player-token', state.p, person(prefix), '持火的自己')}</div>${preview ? '' : timeline}</div>${preview ? '' : `<div class="direction-pad">${buttons}</div>`}</div>`;
+}
+
+function targetPlate(level, side, className) {
+  const cells = indices(4).map(i => {
+    const required = Boolean(level.targets[side] & bit(i));
+    return `<rect class="${required ? 'required' : ''}" x="${21 + (i % 2) * 30}" y="${18 + (1 - Math.floor(i / 2)) * 34}" width="27" height="30" rx="1"/>`;
+  }).join('');
+  return `<svg class="target-plate ${className}" viewBox="0 0 100 105" aria-hidden="true"><path class="plate-frame" d="M8 4H92V99H8ZM14 10H86V93H14Z"/>${cells}<path class="plate-corner" d="M3 17V0H20M80 0H97V17M3 88V105H20M80 105H97V88"/></svg>`;
+}
+
+function isometric(level, state, goal, view = 0, preview = false, hint = null) {
+  const hits = [];
   const cubes = indices(level.count).map(i => {
     const x = i % 2;
     const y = Math.floor(i / 2) % 2;
@@ -64,8 +87,10 @@ function isometric(level, state, view = 0) {
     const dx = 100 + (x - y) * 38;
     const dy = 145 + (x + y) * 20 - z * 42;
     const filled = Boolean(state & bit(i));
+    const required = Boolean(goal & bit(i));
     const locked = Boolean(level.initial & bit(i));
-    return `<g transform="translate(${dx} ${dy})" data-voxel="${i}" class="${filled ? 'occupied' : 'empty'} ${locked ? 'locked' : ''}">
+    if (!preview && !locked && (filled || required)) hits.push(`<button type="button" class="voxel-hit ${hint?.i === i ? 'marked' : ''}" style="left:${dx / 2}%;top:${(dy + 1) / 185 * 100}%" data-cube="${i}" aria-pressed="${filled}" aria-label="${filled ? '移除' : '搭建'}第 ${z + 1} 层资源块"></button>`);
+    return `<g transform="translate(${dx} ${dy})" data-voxel="${i}" class="${filled ? 'occupied' : required ? 'empty target' : 'empty void'} ${locked ? 'locked' : ''}">
       <path class="cube-left" d="M-38 0 0 20 0 62-38 42Z"/>
       <path class="cube-right" d="M0 20 38 0 38 42 0 62Z"/>
       <path class="cube-top" d="M0-20 38 0 0 20-38 0Z"/>
@@ -74,59 +99,59 @@ function isometric(level, state, view = 0) {
       <path class="cube-rune" d="M0-6 11 1 0 7-11 1Z"/>
     </g>`;
   }).join('');
-  return `<svg class="isometric" viewBox="0 20 200 185" aria-hidden="true">${defs('voxel-model', 'jade')}<ellipse cx="100" cy="175" rx="85" ry="20" fill="#55d8c7" opacity=".08" filter="url(#voxel-model-soft)"/>${cubes}</svg>`;
+  return `<div class="voxel-stage">${preview ? '' : `${targetPlate(level, 1, 'target-left')}${targetPlate(level, 2, 'target-right')}`}<svg class="isometric" viewBox="0 20 200 185" aria-hidden="true">${defs('voxel-model', 'jade')}<ellipse cx="100" cy="175" rx="85" ry="20" fill="#55d8c7" opacity=".08" filter="url(#voxel-model-soft)"/>${cubes}</svg>${hits.join('')}</div>`;
 }
 
 function volume(level, state, preview, hint, _, view = 0) {
-  const layers = indices(level.count / 4).map(z => {
-    const slots = indices(4).map(index => {
-      const i = z * 4 + index;
-      const filled = Boolean(state & bit(i));
-      const locked = Boolean(level.initial & bit(i));
-      const flags = `class="voxel-cell ${filled ? 'solid' : ''} ${locked ? 'locked' : ''} ${hint?.i === i ? 'marked' : ''}"`;
-      if (preview || locked) return `<span ${flags}><i></i></span>`;
-      return `<button type="button" ${flags} data-cube="${i}" aria-pressed="${filled}" aria-label="第 ${z + 1} 层第 ${index + 1} 个位置，${filled ? '移除资源块' : '搭建资源块'}"><i></i></button>`;
-    }).join('');
-    return `<div class="layer"><small>第 ${z + 1} 层</small><div>${slots}</div></div>`;
-  }).join('');
-  const current = voxel.projection(level, state);
-  const sides = level.targets.map((mask, i) => {
-    const dots = indices(i === 0 ? 4 : level.count / 2).map(j => {
-      const required = mask & bit(j);
-      const occupied = current[i] & bit(j);
-      return `<span class="projection-dot ${required ? 'required' : ''} ${occupied ? 'occupied' : ''}">${required ? occupied ? '✓' : '○' : occupied ? '×' : '·'}</span>`;
-    }).join('');
-    return `<div class="projection"><small>${['顶视','正视','侧视'][i]}</small><div>${dots}</div></div>`;
-  }).join('');
-  if (preview) return `<div class="voxel-preview">${isometric(level, state)}</div>`;
-  return `<div class="voxel-layout"><div class="voxel-model"><span class="model-label">枘凿六合 · 构筑校准</span>${isometric(level, state, view)}<button type="button" class="quiet rotate-model" data-view aria-label="旋转模型视角">↻ 旋转视角</button></div><div class="voxel-layers"><span class="layers-label">搭建资源块</span>${layers}</div></div>
-    <div class="projections" aria-label="三面投影校准">${sides}</div>`;
+  let goal = level.initial;
+  for (const action of voxel.solve(level, goal) ?? []) goal = voxel.reduce(level, goal, action);
+  if (preview) return `<div class="voxel-preview">${isometric(level, state, goal, 0, true)}</div>`;
+  return `<div class="voxel-layout"><div class="voxel-model">${isometric(level, state, goal, view, false, hint)}<button type="button" class="quiet rotate-model" data-view aria-label="旋转模型视角">↻ 旋转视角</button></div></div>`;
 }
 
-function art(level, tile = null, turns = 0) {
-  const size = 120 / level.n;
-  const view = tile === null ? '0 0 120 120' : `${(tile % level.n) * size} ${Math.floor(tile / level.n) * size} ${size} ${size}`;
-  return `<svg viewBox="${view}" style="transform:rotate(${90 * turns}deg)" aria-hidden="true">
-    <image href="./assets/tidal-glass.webp" width="120" height="120" class="glass-tone-${level.art}"/>
-  </svg>`;
+function puzzleEdge(x1, y1, x2, y2, nx, ny, sign) {
+  if (!sign) return `L${x2} ${y2}`;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const point = (t, depth = 0) => `${x1 + dx * t + nx * depth} ${y1 + dy * t + ny * depth}`;
+  return `L${point(.34)}C${point(.38, sign * 20)} ${point(.62, sign * 20)} ${point(.66)}L${x2} ${y2}`;
 }
 
-function picture(level, state, preview, hint, selected) {
-  const board = state.map((value, i) => {
-    const tile = Math.floor(value / 4);
-    const marks = `class="cell ${hint?.i === i || hint?.j === i ? 'marked' : ''} ${selected === i ? 'selected' : ''}"`;
-    return preview ? `<span ${marks}>${art(level, tile, value % 4)}</span>` :
-      `<button ${marks} type="button" data-piece="${i}" aria-pressed="${selected === i}" aria-label="位置 ${i + 1}，画片 ${tile + 1}，旋转 ${90 * (value % 4)} 度">${art(level, tile, value % 4)}<i class="piece-glint"></i></button>`;
+function jigsawPath(level, tile) {
+  const row = Math.floor(tile / level.n);
+  const column = tile % level.n;
+  const horizontal = (r, c) => (r + c) % 2 ? 1 : -1;
+  const vertical = (r, c) => (r * 2 + c) % 2 ? 1 : -1;
+  return `M0 0${puzzleEdge(0, 0, 100, 0, 0, -1, row ? -horizontal(row - 1, column) : 0)}${puzzleEdge(100, 0, 100, 100, 1, 0, column < level.n - 1 ? vertical(row, column) : 0)}${puzzleEdge(100, 100, 0, 100, 0, 1, row < level.n - 1 ? horizontal(row, column) : 0)}${puzzleEdge(0, 100, 0, 0, -1, 0, column ? -vertical(row, column - 1) : 0)}Z`;
+}
+
+function jigsawArt(level, tile, turns = 0) {
+  const id = `jigsaw-${level.art}-${tile}`;
+  const path = jigsawPath(level, tile);
+  return `<svg class="jigsaw-art" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="${id}"><path d="${path}"/></clipPath></defs><g transform="rotate(${turns * 90} 50 50)"><g clip-path="url(#${id})"><image href="./assets/dream-jigsaw.svg" x="${-(tile % level.n) * 100}" y="${-Math.floor(tile / level.n) * 100}" width="${level.n * 100}" height="${level.n * 100}"/></g><path class="jigsaw-outline" d="${path}"/></g></svg>`;
+}
+
+function picture(level, state, preview, hint) {
+  const count = level.n ** 2;
+  if (preview) return `<div class="dream-preview"><img src="./assets/dream-jigsaw.svg" alt=""/><i></i><b></b></div>`;
+  const pieceAt = slot => {
+    const tile = state.findIndex(value => Math.floor(value / 4) === slot);
+    if (tile < 0) return '';
+    return `<button type="button" class="jigsaw-piece ${hint?.tile === tile ? 'marked' : ''}" data-piece="${tile}" data-slot="${slot}" aria-label="碎片 ${tile + 1}，点击旋转，拖到画框中拼合">${jigsawArt(level, tile, state[tile] % 4)}</button>`;
+  };
+  const board = indices(count).map(slot => `<div class="jigsaw-slot ${hint?.location === slot ? 'marked' : ''}" data-slot="${slot}"><span class="slot-shape"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${jigsawPath(level, slot)}"/></svg></span>${pieceAt(slot)}</div>`).join('');
+  const tray = indices(count).map(index => {
+    const slot = count + index;
+    return `<div class="jigsaw-slot tray-slot ${hint?.location === slot ? 'marked' : ''}" data-slot="${slot}">${pieceAt(slot)}</div>`;
   }).join('');
-  return `<div class="dream-shell"><div class="board picture" style="--n:${level.n}">${board}<i class="dream-orbit one"></i><i class="dream-orbit two"></i></div>
-  ${preview ? '' : `<div class="picture-tools"><figure>${art(level)}<figcaption>完整画面</figcaption></figure><div class="picture-instruction"><strong>筑梦拼图</strong><span>拖动画片交换位置</span><button class="quiet" type="button" data-turn ${selected === null ? 'disabled' : ''}>↻ 旋转选中画片</button></div></div>`}</div>`;
+  return `<div class="jigsaw-shell"><div class="jigsaw-frame"><div class="board picture jigsaw-picture" style="--n:${level.n}">${board}</div></div><aside class="jigsaw-tray"><h3>拼图碎片</h3><div style="--n:2">${tray}</div><i></i></aside></div>`;
 }
 
 export const extraGames = {
   crate: {
     engine: crateEngine, title: '庸人的容器', english: 'VESSEL OF MEDIOCRITY', source: '崩坏：星穹铁道',
     location: '雅利洛-Ⅵ · 愚者之箱', tags: '推箱解谜', summary: '推开军械箱，打通前往受困者身边的道路。',
-    objective: '推动挡路的军械箱，抵达受困者所在的位置。箱子只能推动，无法拉回。',
+    objective: '推动挡路的军械箱，抵达希莉儿所在的位置。箱子只能推动，无法拉回。',
     rule: '使用方向键、滑动或点击相邻格移动。接近军械箱继续前进即可推动；一次只能推动一个箱子。',
     tip: '从受困者的位置反向寻找路线。推箱之前，先确认箱子后方有空位，自己也能绕到推动的一侧。',
     clue: directionClue,
@@ -137,32 +162,32 @@ export const extraGames = {
   voxel: {
     engine: voxel, title: '枘凿六合·Remake', english: 'HEXANEXUS: REMAKE', source: '崩坏：星穹铁道',
     location: '仙舟「罗浮」 · 庙趣满堂', tags: '空间构筑', summary: '搭建资源块，补全枘凿六合的结构。',
-    objective: '在空位搭建资源块，使立体的顶视、正视与侧视投影全部吻合。固定方块不可移除。',
-    rule: '选择层级中的位置搭建或移除资源块，也可以旋转模型观察。投影中圆圈表示缺少，叉号表示多放。',
-    tip: '先看要求为空的投影格：同一条视线上的所有层都不能出现资源块。',
-    clue: (_, {i}) => `检查第 ${Math.floor(i / 4) + 1} 层描边的位置，对照三个投影决定搭建或移除。`,
+    objective: '在装置上堆叠资源块，使之与两侧金色薄板上的图案对应。',
+    rule: '点击模型上的虚影搭建资源块，点击已搭建的资源块可移除。使用旋转按钮观察，两侧金色薄板显示目标投影。',
+    tip: '先搭建最底层的虚影，再逐层向上。被遮挡的位置可以旋转视角后观察。',
+    clue: (_, {i}) => `检查第 ${Math.floor(i / 4) + 1} 层描边的位置，搭建或移除资源块。`,
     clear: '虚实相合，枘凿六合构筑完成。',
     draw: volume
   },
   mosaic: {
     engine: mosaic, title: '筑梦拼图', english: 'DREAM JIGSAW', source: '崩坏：星穹铁道',
     location: '匹诺康尼 · 筑梦边境', tags: '图形拼合', summary: '移动散落的画片，让破碎的梦境重新完整。',
-    objective: '拖动画片交换位置，必要时旋转画片，将画面复原为右侧参考图。',
-    rule: '抓起画片并拖到另一格即可交换，也可依次点击两格。选中画片后可旋转；所有画片归位即完成。',
-    tip: '先找月亮、穹顶等辨识度高的大轮廓，再沿着色块与线条向外拼合。',
-    clue: (_, {i, j}) => j === undefined ? `旋转第 ${i + 1} 张画片，让画面线条与邻格衔接。` : `交换描边的两张画片（位置 ${i + 1} 和 ${j + 1}）。`,
+    objective: '从右侧碎片栏拖出拼图，在左侧画框中复原梦境。点击碎片可顺时针旋转。',
+    rule: '拖动碎片到画框或与其他碎片交换位置，点击碎片旋转。所有碎片的位置和方向正确即完成。',
+    tip: '先找月亮、穹顶和折纸鸟等辨识度高的部分，再沿建筑轮廓与金色线条向外拼合。',
+    clue: (_, action) => action.type === 'turn' ? `点击第 ${action.tile + 1} 张碎片，旋转到正确方向。` : `将第 ${action.tile + 1} 张碎片拖到描边位置。`,
     clear: '碎片各归其位，梦境重新完整。',
     draw: picture
   },
   echo: {
     engine: echo, title: '黄金替罪羊', english: 'GOLDEN SCAPEGOAT', source: '崩坏：星穹铁道',
     location: '翁法罗斯 · 黄金替罪羊', tags: '轨迹复现', summary: '利用黑暗复现的脚步，点亮最后的祭坛。',
-    objective: '让黑暗停在机关上，同时操纵持火的自己抵达祭坛。与黑暗接触会失败。',
-    rule: '最初的行动会被黑暗记录。记录归零后，黑暗将按相同顺序复现脚步，最后停在原地。利用它压住机关，再点亮祭坛。',
+    objective: '让黑暗停在按钮上，自己抵达祭坛。与黑暗接触，或任何一方掉下平台都会失败。',
+    rule: '最初的行动会被记录。记录归零后，黑暗按相同顺序复现脚步并停在终点。利用它压住按钮，再点亮祭坛。',
     tip: '记录阶段就是在为黑暗铺路。先规划它最终停下的位置，再考虑自己如何避开轨迹并抵达祭坛。',
     clue: directionClue,
     clear: '祭坛已被点亮。正如巨石被推上山顶。',
-    draw: (level, state, preview, hint) => walkBoard(level, state, preview, hint, true),
+    draw: (level, state, preview, hint) => scapegoatBoard(level, state, preview, hint),
     movement: true
   }
 };

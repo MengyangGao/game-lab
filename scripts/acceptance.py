@@ -19,7 +19,6 @@ GAMES = {
     "mosaic": "筑梦拼图",
     "echo": "黄金替罪羊",
     "relay": "熄灯",
-    "circuit": "继电石",
 }
 START = "<!-- screenshot-gallery:start -->"
 END = "<!-- screenshot-gallery:end -->"

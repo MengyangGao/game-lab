@@ -6,7 +6,6 @@ import * as crate from '../public/games/crate.js';
 import * as echo from '../public/games/echo.js';
 import * as voxel from '../public/games/voxel.js';
 import * as mosaic from '../public/games/mosaic.js';
-import * as circuit from '../public/games/circuit.js';
 import {extraGames} from '../public/extra-views.js';
 import {campaign as snapshot} from '../public/campaign.js';
 
@@ -23,14 +22,13 @@ const assert = {
 };
 
 const games = [
-  ['mirror', mirror, [[2, 2], [3, 3], [4, 4]], 120],
+  ['mirror', mirror, [[2, 2], [4, 5], [5, 7]], 120],
   ['flood', flood, [[2, 3], [4, 5], [5, 7]], 120],
   ['relay', relay, [[2, 2], [3, 4], [5, 6]], 120],
   ['crate', crate, [[3, 5], [6, 8], [9, 13]], 25],
   ['echo', echo, [[3, 5], [6, 8], [9, 13]], 25],
   ['voxel', voxel, [[1, 2], [3, 4], [5, 6]], 25],
-  ['mosaic', mosaic, [[3, 5], [6, 9], [10, 14]], 25],
-  ['circuit', circuit, [[2,3], [3,4], [4,5]], 25]
+  ['mosaic', mosaic, [[5, 8], [10, 16], [14, 22]], 25]
 ];
 
 function verify(engine, level, state, expected) {
@@ -81,6 +79,10 @@ test('mirror requires a live receiver and every sensor', () => {
   assert.equal(mirror.won({...level, walls: [3]}, 0), false);
   assert.equal(mirror.solve({...level, sensors: [8]}, 0), null);
   assert.equal(mirror.reduce(level, 0, {type: 'rotate', i: 1}), 0);
+  const movable = {...level, mirrors: [0, 4], tracks: [{mirror: 1, cells: [0, 4]}]};
+  assert.equal(mirror.won(movable, 0), false);
+  assert.equal(mirror.won(movable, 4), true);
+  assert.deepEqual(mirror.solve(movable, 0), [{type: 'shift', i: 0}]);
 });
 
 test('flood starts at any region and targets a specified color', () => {
@@ -164,20 +166,25 @@ test('voxel projections use orthogonal axes and preserve fixed voxels', () => {
   verify(voxel, level, 1, 1);
 });
 
-test('mosaic separates permutation from rotating tiles', () => {
+test('mosaic places tray pieces, swaps occupants and rotates individual tiles', () => {
   const level = {n: 2};
-  verify(mosaic, level, [5, 0, 8, 12], 4);
-  const restored = [0, 4, 8, 12];
-  let state = restored;
-  for (let i = 0; i < 4; i++) state = mosaic.reduce(level, state, {type: 'turn', i: 1});
-  assert.deepEqual(state, restored);
+  const initial = [16, 20, 24, 28];
+  verify(mosaic, level, initial, 4);
+  let state = mosaic.reduce(level, initial, {type: 'place', tile: 0, location: 0});
+  state = mosaic.reduce(level, state, {type: 'place', tile: 1, location: 0});
+  assert.deepEqual(state, [20, 0, 24, 28]);
+  for (let i = 0; i < 4; i++) state = mosaic.reduce(level, state, {type: 'turn', tile: 1});
+  assert.deepEqual(state, [20, 0, 24, 28]);
 });
 
-test('relay network requires a powered path and respects inventory', () => {
-  const level = {n: 5, source: 0, targets: [4], sockets: [2, 20], reach: 2, capacity: 1};
-  const offPath = circuit.reduce(level, 0, {type: 'relay', i: 1});
-  assert.equal(circuit.won(level, offPath), false);
-  assert.equal(circuit.reduce(level, offPath, {type: 'relay', i: 0}), offPath);
-  assert.deepEqual(circuit.solve(level, offPath), [{type: 'relay', i: 1}, {type: 'relay', i: 0}]);
-  verify(circuit, level, offPath, 2);
+test('echo treats missing platforms as fatal for either timeline', () => {
+  const level = {n: 3, walls: [1], delay: 1, exit: 2, plate: 0};
+  const initial = {p: 0, shadow: 0, queue: [], cursor: 0, failed: false};
+  const fallen = echo.reduce(level, initial, {type: 'move', direction: 'right'});
+  assert.equal(fallen.p, -1);
+  assert.equal(fallen.failed, true);
+  assert.equal(echo.solve(level, fallen), null);
+  const waiting = echo.reduce(level, initial, {type: 'move', direction: 'wait'});
+  assert.equal(waiting.p, 0);
+  assert.equal(waiting.failed, false);
 });

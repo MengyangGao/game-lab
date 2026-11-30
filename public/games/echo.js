@@ -6,14 +6,15 @@ const directions = actions().map(action => action.direction);
 export function reduce(level, state, action) {
   if (state.failed || action?.type !== 'move' || !directions.includes(action.direction)) return state;
   const walk = (i, direction) => {
+    if (direction === 'wait') return i;
     const next = step(i, level.n, direction);
-    return next < 0 || level.walls.includes(next) ? i : next;
+    return next < 0 || level.walls.includes(next) ? -1 : next;
   };
   const {p, shadow, queue, cursor} = state;
   const nextP = walk(p, action.direction);
-  if (queue.length < level.delay) return {...state, p: nextP, queue: [...queue, action.direction]};
+  if (queue.length < level.delay) return {...state, p: nextP, queue: [...queue, action.direction], failed: nextP < 0};
   const nextShadow = cursor < queue.length ? walk(shadow, queue[cursor]) : shadow;
-  const failed = nextP === nextShadow || (nextP === shadow && nextShadow === p);
+  const failed = nextP < 0 || nextShadow < 0 || nextP === nextShadow || (nextP === shadow && nextShadow === p);
   return {p: nextP, shadow: nextShadow, queue, cursor: Math.min(cursor + 1, queue.length), failed};
 }
 
@@ -29,7 +30,7 @@ function candidate(rand, difficulty) {
   const take = () => cells.splice(rand(cells.length), 1)[0];
   const p = take();
   return {
-    n, exit: take(), plate: take(), walls: Array.from({length: 2 + difficulty}, take),
+    n, exit: take(), plate: take(), walls: Array.from({length: 4 + difficulty * 2}, take),
     delay: 2 + difficulty, initial: {p, shadow: p, queue: [], cursor: 0, failed: false}
   };
 }

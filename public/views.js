@@ -1,4 +1,3 @@
-import {circuitGame} from './circuit-view.js';
 import {extraGames} from './extra-views.js';
 import * as mirror from './games/mirror.js';
 import * as flood from './games/flood.js';
@@ -16,7 +15,7 @@ function tiles(level, inner) {
 function opticalDevice(level, i, state, mirrorIndex, prefix) {
   const {x, y} = isoPoint(level.n, i);
   const flipped = Boolean(state & bit(mirrorIndex));
-  return `<g class="mirror-assembly" data-mirror-index="${mirrorIndex}" transform="translate(${x} ${y})" filter="url(#${prefix}-shadow)">
+  return `<g class="mirror-assembly" data-mirror-index="${mirrorIndex}" transform="translate(${x} ${y}) scale(.78)" filter="url(#${prefix}-shadow)">
     <ellipse cx="0" cy="4" rx="34" ry="15" fill="#071019" opacity=".6"/>
     <ellipse cx="0" cy="-1" rx="29" ry="14" fill="url(#${prefix}-metal)" stroke="#c2c7a766" stroke-width="2"/>
     <ellipse cx="0" cy="-5" rx="20" ry="9" fill="#142b32" stroke="#b6a87b" stroke-width="2"/>
@@ -43,7 +42,12 @@ function optical(level, state, preview, hint) {
     const {x, y} = isoPoint(level.n, i);
     return `<g transform="translate(${x} ${y})"><path d="M-${unit * .8} 0 0 ${unit * .43} ${unit * .8} 0 0-${unit * .43}Z" fill="#111d25" stroke="#60716d"/><path d="M-22-8 0-22 22-8 0 5Z" fill="#2f4143" stroke="#9aab9144"/></g>`;
   }).join('');
-  const mirrors = level.mirrors.map((i, index) => opticalDevice(level, i, state, index, prefix)).join('');
+  const positions = mirror.mirrorPositions(level, state);
+  const mirrors = positions.map((i, index) => opticalDevice(level, i, state, index, prefix)).join('');
+  const trackMarks = (level.tracks ?? []).flatMap(track => track.cells).map(i => {
+    const {x, y} = isoPoint(level.n, i);
+    return `<path d="M${x - 18} ${y}L${x} ${y + 10}L${x + 18} ${y}L${x} ${y - 10}Z" fill="#c9b66c22" stroke="#d5c47d" stroke-width="1.5"/><path d="M${x - 7} ${y}H${x + 7}M${x + 3} ${y - 4}L${x + 7} ${y}L${x + 3} ${y + 4}" fill="none" stroke="#e3d397" stroke-width="1.5"/>`;
+  }).join('');
   const sensors = level.sensors.map(i => {
     const {x, y} = isoPoint(level.n, i);
     const active = lit.has(i);
@@ -64,10 +68,14 @@ function optical(level, state, preview, hint) {
   </g>`;
   const emitterPoint = sourcePoint(level.n, level.source);
   const emitter = `<g transform="translate(${emitterPoint.x} ${emitterPoint.y})"><ellipse cy="-42" rx="58" ry="58" fill="url(#${prefix}-light)"/><path d="M-27 0-20-22H20L27 0" fill="url(#${prefix}-brass)"/><path d="M0-99 20-66 0-27-20-66Z" fill="#5cb9a6" stroke="#c3ffe7" stroke-width="2"/><path d="M0-99V-27L-20-66Z" fill="#e3fff0" opacity=".4"/><circle cy="-59" r="6" fill="#f1ffe4" filter="url(#${prefix}-glow)"/></g>`;
-  const scene = `${floorTiles(level.n, prefix)}<g class="beam fired"><polyline class="beam-halo" points="${points}"/><polyline class="beam-core" pathLength="1" points="${points}"/></g>${walls}${sensors}${target}${emitter}${mirrors}`;
-  const buttons = preview ? '' : level.mirrors.map((i, index) => {
+  const scene = `${floorTiles(level.n, prefix)}${trackMarks}<g class="beam fired"><polyline class="beam-halo" points="${points}"/><polyline class="beam-core" pathLength="1" points="${points}"/></g>${walls}${sensors}${target}${emitter}${mirrors}`;
+  const buttons = preview ? '' : positions.map((i, index) => {
     const flipped = Boolean(state & bit(index));
-    return `<button type="button" class="scene-hit optical-hit ${hint?.i === index ? 'marked' : ''}" style="${position(isoPoint(level.n, i))}" data-cell="${i}" aria-label="第 ${Math.floor(i / level.n) + 1} 行第 ${i % level.n + 1} 列承接器，当前${flipped ? '反斜' : '正斜'}方向，点击旋转"></button>`;
+    return `<button type="button" class="scene-hit optical-hit ${hint?.type === 'rotate' && hint.i === index ? 'marked' : ''}" style="${position(isoPoint(level.n, i))}" data-cell="${i}" aria-label="第 ${Math.floor(i / level.n) + 1} 行第 ${i % level.n + 1} 列承接器，当前${flipped ? '反斜' : '正斜'}方向，点击旋转"></button>`;
+  }).join('') + (level.tracks ?? []).map((track, index) => {
+    const i = positions[track.mirror];
+    const point = isoPoint(level.n, i);
+    return `<button type="button" class="scene-hit shift-hit ${hint?.type === 'shift' && hint.i === index ? 'marked' : ''}" style="left:${point.x / 8}%;top:${(point.y + 38) / 5.2}%" data-shift="${index}" aria-label="移动第 ${track.mirror + 1} 个承接器">⇄</button>`;
   }).join('');
   return `<div class="board scene-board optical" style="--n:${level.n}">${atmosphere(prefix)}${sceneSvg(prefix, 'jade', scene)}${buttons}<span class="scene-caption">工造司 · 匣里流光</span><span class="scene-legend"><i></i>激发器<b></b>承接器</span></div>`;
 }
@@ -98,10 +106,11 @@ export const games = {
     engine: mirror, title: '匣里流光', english: 'LUMINFLUX PYXIS', source: '崩坏：星穹铁道',
     location: '仙舟「罗浮」 · 工造司', tags: '光路解谜', summary: '旋转承接器，让激发器的光线照亮建木花枝。',
     objective: '调整承接器的方向，使光线经过所有建木花枝，最终抵达接收装置。',
-    rule: '点击承接器可旋转镜面。光路会实时变化；让光线一次性穿过所有建木花枝，并抵达终点。',
+    rule: '点击承接器旋转镜面。带移动标记的承接器可点击 ⇄ 在两个位置间移动。让光线一次性穿过所有建木花枝，并抵达终点。',
     tip: '从激发器出发逐段观察光路。先调整光线遇到的第一个承接器，再追踪下一段。',
     clue: (level, action) => {
-      const i = level.mirrors[action.i];
+      if (action.type === 'shift') return `移动描边的承接器，让光路经过它原本无法到达的位置。`;
+      const i = mirror.mirrorPositions(level, level.initial)[action.i];
       return `观察第 ${Math.floor(i / level.n) + 1} 行第 ${i % level.n + 1} 列的承接器，旋转后光线会改变方向。`;
     },
     clear: '光线已抵达终点，匣中机关重新运转。',
@@ -117,7 +126,6 @@ export const games = {
     clear: '杂乱色块已清除，色彩重新流淌。',
     draw: pigment
   },
-  circuit: circuitGame,
   ...extraGames,
   relay: {
     engine: relay, title: '熄灯', english: 'LIGHTS OUT', source: '番外 · 经典逻辑',

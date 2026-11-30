@@ -30,7 +30,6 @@ export function defs(prefix, tone = 'jade') {
     jade: ['#58706b', '#263a3b', '#101d25', '#91a69a'],
     snow: ['#7e8992', '#404b59', '#202a39', '#b8c2c7'],
     gold: ['#8b7950', '#403924', '#171a25', '#c2ae73'],
-    electro: ['#596d66', '#2a403b', '#142526', '#91a493'],
     dream: ['#655b7e', '#302c4d', '#16182f', '#a29abf']
   };
   const colors = palettes[tone] ?? palettes.jade;
@@ -114,37 +113,45 @@ export function crystal(prefix, violet = false) {
 }
 
 export function person(prefix, shadow = false) {
-  const main = shadow ? '#12172b' : '#e8d5a1';
-  const mid = shadow ? '#353553' : '#8f6c37';
-  const glow = shadow ? '#7e78c5' : '#ffd778';
-  return `<svg viewBox="-55 -130 110 140" aria-hidden="true">
-    <ellipse cx="0" cy="0" rx="28" ry="9" fill="#030811" opacity=".65"/>
-    ${shadow ? '<ellipse cx="0" cy="-58" rx="45" ry="58" fill="url(#' + prefix + '-violet)" opacity=".4"/>' : ''}
-    <path d="M-14-57-27-12-12-4 0-13 12-4 27-12 14-57Z" fill="${mid}" stroke="${glow}" stroke-opacity=".6"/>
-    <path d="M-10-55-16-17 0-8 16-17 10-55Z" fill="${main}"/>
-    <path d="M-17-66-27-43-19-36-8-54M17-66 27-43 19-36 8-54" fill="${mid}" stroke="${glow}" stroke-opacity=".45"/>
-    <circle cx="0" cy="-80" r="18" fill="${main}" stroke="${glow}" stroke-width="2"/>
-    <path d="M-18-85-9-108-2-91 9-108 18-85 11-72 0-66-11-72Z" fill="${mid}" stroke="${glow}" stroke-width="2"/>
-    <path d="M-9-82-3-79M9-82 3-79" stroke="${shadow ? '#a9a2ff' : '#fff4c9'}" stroke-width="3" stroke-linecap="round" filter="url(#${prefix}-glow)"/>
-    <path d="M-17-12-19 0M17-12 19 0" stroke="${mid}" stroke-width="8" stroke-linecap="round"/>
+  const cloth = shadow ? '#202534' : '#e8d49a';
+  const shade = shadow ? '#090e1b' : '#8f682e';
+  const edge = shadow ? '#7182a7' : '#fff0b0';
+  const face = shadow ? '#111726' : '#4a3428';
+  return `<svg viewBox="-48 -130 96 138" aria-hidden="true">
+    <ellipse cx="0" cy="1" rx="24" ry="6" fill="#020713" opacity=".65"/>
+    ${shadow ? '<ellipse cx="0" cy="-61" rx="42" ry="58" fill="url(#' + prefix + '-violet)" opacity=".25"/>' : '<ellipse cx="0" cy="-59" rx="39" ry="55" fill="url(#' + prefix + '-light)" opacity=".12"/>'}
+    <path d="M-13-57-23-15-15-5-5-10 0-5 7-11 18-5 23-15 13-57Z" fill="${shade}" stroke="${edge}" stroke-opacity=".45"/>
+    <path d="M-10-58-15-19 0-9 15-19 10-58 4-66H-5Z" fill="${cloth}"/>
+    <path d="M-4-55-7-22 0-15 4-24 3-55Z" fill="${shadow ? '#3b4863' : '#fff0bc'}" opacity=".65"/>
+    <path d="M-14-55-26-36-20-29-8-45M14-55 25-37 19-30 8-45" fill="${shade}" stroke="${edge}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M-19-31-17-24M19-31 17-24" stroke="${cloth}" stroke-width="5" stroke-linecap="round"/>
+    <path d="M-12-14-13-1M12-14 13-1" stroke="${shade}" stroke-width="7" stroke-linecap="round"/>
+    <path d="M-17-76Q-25-98-11-108L0-113 12-107Q25-96 17-76L10-67H-10Z" fill="${cloth}" stroke="${edge}" stroke-width="1.5"/>
+    <path d="M-12-89Q0-101 12-89L9-72H-9Z" fill="${face}"/>
+    <path d="M-13-99Q-30-112-29-89-27-77-18-79M13-99Q30-112 29-89 27-77 18-79" fill="none" stroke="${shade}" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-13-99Q-28-107-26-88M13-99Q28-107 26-88" fill="none" stroke="${edge}" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M-7-85-3-84M7-85 3-84" stroke="${shadow ? '#8fb8e8' : '#fff4c9'}" stroke-width="2.5" stroke-linecap="round" filter="url(#${prefix}-glow)"/>
+    <path d="M-11-61 0-54 11-61" fill="none" stroke="${shadow ? '#657fa7' : '#6db4c6'}" stroke-width="3"/>
   </svg>`;
 }
 
 export function traveler(prefix, rescued = false) {
+  const hair = rescued ? '#936f89' : '#233444';
+  const cloth = rescued ? '#c5a8b5' : '#d4dedb';
   return `<svg viewBox="-55 -140 110 150" aria-hidden="true">
     <ellipse cx="0" cy="1" rx="25" ry="8" fill="#030811" opacity=".65"/>
     ${rescued ? `<ellipse cx="0" cy="-65" rx="43" ry="65" fill="url(#${prefix}-light)" opacity=".3"/>` : ''}
     <path d="M-13-37-17-2M13-37 17-2" stroke="#172735" stroke-width="10" stroke-linecap="round"/>
     <path d="M-20-3H-8M8-3H20" stroke="#aab8b4" stroke-width="6" stroke-linecap="round"/>
-    <path d="M-18-78-28-35-15-28-8-47 0-30 8-47 15-28 28-35 18-78Z" fill="#d4dedb" stroke="#f0eee0" stroke-width="1.5"/>
+    <path d="M-18-78-28-35-15-28-8-47 0-30 8-47 15-28 28-35 18-78Z" fill="${cloth}" stroke="#f0eee0" stroke-width="1.5"/>
     <path d="M-17-72-10-38 0-30 10-38 17-72 8-83H-8Z" fill="#344c5b"/>
     <path d="M-6-78 0-48 6-78" fill="#80c6ba"/>
     <path d="M-18-74-30-47-24-40-12-59M18-74 30-47 24-40 12-59" fill="#c5d3d1" stroke="#edf0df" stroke-width="2"/>
     <path d="M-30-47-27-35M30-47 27-35" stroke="#d2b88c" stroke-width="7" stroke-linecap="round"/>
     <path d="M-10-88V-80H10V-88" fill="#d4b99a"/>
     <ellipse cx="0" cy="-103" rx="17" ry="20" fill="#dbc4aa"/>
-    <path d="M-18-106Q-20-132 0-130 23-128 18-102L12-116 3-109-8-119-15-99Z" fill="#233444" stroke="#5c7079" stroke-width="1.5"/>
-    <path d="M-15-104-12-91M15-104 12-91" stroke="#233444" stroke-width="5"/>
+    <path d="M-18-106Q-20-132 0-130 23-128 18-102L12-116 3-109-8-119-15-99Z" fill="${hair}" stroke="#5c7079" stroke-width="1.5"/>
+    <path d="M-15-104-12-91M15-104 12-91" stroke="${hair}" stroke-width="5"/>
     <path d="M-8-102-3-101M8-102 3-101" stroke="#304d5c" stroke-width="2" stroke-linecap="round"/>
     <path d="M-17-79 0-71 17-79" fill="none" stroke="#b6e0d3" stroke-width="4"/>
     <path d="M-23-63-31-58M23-63 31-58" stroke="#c9ae76" stroke-width="3"/>
