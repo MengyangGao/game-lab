@@ -684,7 +684,7 @@ dialog::backdrop { background: #030912c9; backdrop-filter: blur(5px); }
 .voxel-3d-hits polygon.voxel-hit:focus-visible { fill:#ffe8a226; outline:none; stroke:#ffe3a4; stroke-width:1.5; }
 .voxel-3d-hits polygon.marked { stroke:#ffe3a4; stroke-width:2; stroke-dasharray:4 3; }
 .voxel-3d-hits polygon.ghost-hit { fill:#e9ad4d; stroke:#fff0b3; stroke-width:1.2; filter:drop-shadow(0 0 4px #e9b85f); }
-.voxel-3d-hits polygon[data-ghost-face] { pointer-events:none; }
+
 
 .optical-assembly { width:100%; display:grid; justify-items:center; }
 .optical-actions { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; padding:0 8px 12px; }
@@ -702,3 +702,7 @@ dialog::backdrop { background: #030912c9; backdrop-filter: blur(5px); }
 .optical-select .primary { min-height:40px; }
 .scapegoat-board.denied { animation:echo-denial .22s ease-out; }
 @keyframes echo-denial { 40% { box-shadow:inset 0 0 0 2px #b6744b; } }
+
+.optical-output { stroke:#91e1ce; stroke-width:3; stroke-dasharray:4 3; }
+.optical-output-tip { fill:#d2fff0; }
+.jigsaw-tray [data-slot]:empty { outline:1px dashed #9a855d60; outline-offset:-3px; }

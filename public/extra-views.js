@@ -245,7 +245,6 @@ function picture(level, state, preview, hint, selected) {
   const board = indices(count).map(slot => `<div class="jigsaw-slot ${hint?.location === slot ? 'marked' : ''}" data-slot="${slot}"><span class="slot-shape"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${jigsawPath(level, slot)}"/></svg></span>${pieceAt(slot)}</div>`).join('');
   const tray = indices(count).map(index => {
     const slot = count + index;
-    if (!state.some(value => Math.floor(value / 4) === slot)) return '';
     return `<div class="jigsaw-slot tray-slot ${hint?.location === slot ? 'marked' : ''}" data-slot="${slot}">${pieceAt(slot)}</div>`;
   }).join('');
   const hasPieces = state.some(value => Math.floor(value / 4) < count);

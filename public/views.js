@@ -32,7 +32,7 @@ function opticalDevice(level, i, state, mirrorIndex, prefix) {
 }
 
 function optical(level, state, preview, hint, selected, _, firing = false) {
-  const {path, lit, won} = mirror.trace(level, state);
+  const {path, lit, won, outgoing} = mirror.trace(level, state);
   const energized = preview || (firing && firing !== true);
   const prefix = 'optical';
   const unit = isoUnit(level.n);
@@ -46,6 +46,14 @@ function optical(level, state, preview, hint, selected, _, firing = false) {
     return `<g transform="translate(${x} ${y})"><path d="M-${unit * .8} 0 0 ${unit * .43} ${unit * .8} 0 0-${unit * .43}Z" fill="#111d25" stroke="#60716d"/><path d="M-22-8 0-22 22-8 0 5Z" fill="#2f4143" stroke="#9aab9144"/></g>`;
   }).join('');
   const positions = mirror.mirrorPositions(level, state);
+  const activeOutput = !preview && !energized && outgoing.get(selected);
+  const guide = activeOutput ? (() => {
+    const i = positions[selected];
+    const r = Math.floor(i/level.n), c = i%level.n;
+    const from = point([r,c]);
+    const to = point([r + activeOutput[0]*.57,c + activeOutput[1]*.57]);
+    return `<path class="optical-output" d="M${from.x} ${from.y-45}L${to.x} ${to.y-45}" aria-hidden="true"/><circle class="optical-output-tip" cx="${to.x}" cy="${to.y-45}" r="3"/>`;
+  })() : '';
   const mirrors = positions.map((i, index) => opticalDevice(level, i, state, index, prefix)).join('');
   const trackMarks = (level.tracks ?? []).map(track => {
     const points = track.cells.map(i => isoPoint(level.n,i));
@@ -79,7 +87,7 @@ function optical(level, state, preview, hint, selected, _, firing = false) {
   })() : '';
   const emitterPoint = sourcePoint(level.n, level.source);
   const emitter = `<g class="emitter-control" data-command="fire" role="button" tabindex="0" aria-label="激发器" transform="translate(${emitterPoint.x} ${emitterPoint.y})"><ellipse cy="-42" rx="58" ry="58" fill="url(#${prefix}-light)"/><path d="M-27 0-20-22H20L27 0" fill="url(#${prefix}-brass)"/><path d="M0-99 20-66 0-27-20-66Z" fill="#5cb9a6" stroke="#c3ffe7" stroke-width="2"/><path d="M0-99V-27L-20-66Z" fill="#e3fff0" opacity=".4"/><circle cy="-59" r="6" fill="#f1ffe4" filter="url(#${prefix}-glow)"/></g>`;
-  const scene = `${floorTiles(level.n, prefix)}${trackMarks}${energized ? `<g class="beam fired"><polyline class="beam-halo" points="${points}"/><polyline class="beam-core" pathLength="1" points="${points}"/></g>` : ''}${walls}${sensors}${target}${emitter}${mirrors}`;
+  const scene = `${floorTiles(level.n, prefix)}${trackMarks}${energized ? `<g class="beam fired"><polyline class="beam-halo" points="${points}"/><polyline class="beam-core" pathLength="1" points="${points}"/></g>` : ''}${walls}${sensors}${target}${emitter}${mirrors}${guide}`;
   const highlighted = hint?.type === 'shift' ? level.tracks?.[hint.i]?.mirror : hint?.i;
   const active = highlighted ?? selected;
   const buttons = preview ? '' : positions.map((i, index) => {

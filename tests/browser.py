@@ -199,7 +199,7 @@ with sync_playwright() as playwright:
             expect(page.locator(".workbench")).to_have_attribute("aria-busy","false")
         expect(page.get_by_text(re.compile(r"^挑战成功！?$"))).to_be_visible()
         expect(page.locator(".level-grid a").first).to_have_attribute("aria-label", re.compile(r"1\..*，已完成"))
-        page.locator(".controls").get_by_role("button", name="重置").click()
+        page.locator(".controls").get_by_role("button", name="重置").first.click()
         expect(page.locator(".stats")).to_contain_text("0 步")
         no_overflow(page)
 
@@ -230,7 +230,7 @@ with sync_playwright() as playwright:
     page.goto(f"{URL}#crate/1")
     page.locator("[data-floor='12']").click()
     expect(page.locator("[data-token='player-token']")).to_have_attribute("data-position", "12")
-    page.get_by_role("button", name="重置").click()
+    page.get_by_role("button", name="重置").first.click()
     for _ in range(12):
         if page.locator("[data-interact]").count():
             break
@@ -244,6 +244,12 @@ with sync_playwright() as playwright:
     expect(page.locator(".panel-yellow").first).to_be_visible()
     page.keyboard.press("w")
     expect(page.locator(".stats")).to_contain_text("0 步")
+
+    page.goto(f"{URL}#echo/1")
+    page.evaluate("() => { for (let i=0;i<5;i++) document.querySelector('[data-move=left]').click(); }")
+    expect(page.locator(".clear-overlay")).to_be_visible()
+    expect(page.locator(".stats strong").first).to_have_text("5")
+    page.get_by_role("button",name="重置").first.click()
 
     page.goto(f"{URL}#voxel/1")
     expect(page.locator("[data-cube]")).to_have_count(0)
@@ -355,6 +361,30 @@ with sync_playwright() as playwright:
         cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
         expect(phone.locator(".voxel-3d-stage")).not_to_have_attribute("data-yaw", yaw)
         expect(phone.locator(".stats")).to_contain_text("0 步")
+    if browser_type == "chromium":
+        phone.goto(f"{URL}#voxel/3")
+        expect(phone.locator(".level-grid a[aria-current]")).to_have_attribute("href","#voxel/3")
+        stage = phone.locator(".voxel-3d-stage")
+        stage.scroll_into_view_if_needed()
+        point = phone.evaluate("""() => {
+          for (const face of document.querySelectorAll('[data-base="1"]')) {
+            const box = face.getBoundingClientRect();
+            const x = box.x + box.width/2, y = box.y + box.height/2;
+            if (document.elementFromPoint(x,y)?.matches('[data-base="1"]')) return {x,y};
+          }
+          return null;
+        }""")
+        assert point, "base 1 must have a touchable face"
+        cdp.send("Input.dispatchTouchEvent", {"type":"touchStart","touchPoints":[point]})
+        cdp.send("Input.dispatchTouchEvent", {"type":"touchCancel","touchPoints":[]})
+        expect(phone.locator("[data-cube]")).to_have_count(0)
+        assert visible_face(phone,"[data-base='1']",True)
+        assert visible_face(phone,"[data-cube='0']",True)
+        phone.wait_for_timeout(220)
+        expect(phone.locator(".stats strong").first).to_have_text("1")
+        assert phone.locator('[data-base="0"][aria-pressed="true"]').count()
+        assert phone.locator('[data-cube="2"]').count()
+
     for game in ["mirror", "mosaic"]:
         phone.goto(f"{URL}#{game}/2")
         for _ in range(16):

@@ -24,6 +24,7 @@ export function trace(level, state) {
   const lit = new Set();
   let receiver = !Number.isInteger(target);
   const encountered = new Set();
+  const outgoing = new Map();
   while (true) {
     row += dr[direction];
     column += dc[direction];
@@ -42,9 +43,10 @@ export function trace(level, state) {
     if (mirror !== -1) {
       encountered.add(mirror);
       direction = reflect(direction, orientation(state, mirror));
+      if (!outgoing.has(mirror)) outgoing.set(mirror,[dr[direction],dc[direction]]);
     }
   }
-  return {path, lit, encountered, won: receiver && lit.size === sensors.length};
+  return {path, lit, encountered, outgoing, won: receiver && lit.size === sensors.length};
 }
 
 export function actions(level) {

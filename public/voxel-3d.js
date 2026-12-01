@@ -254,6 +254,7 @@ class VoxelScene {
     context.save();
     for (const i of available) {
       const [x,y] = this.project([i%2,Math.floor(i/2)%2,Math.floor(i/4)]);
+      if (this.faces?.some(face => !face.ghost && contains(face.screen,[x,y]))) continue;
       context.fillStyle = '#f2b75a';
       context.strokeStyle = '#fff0b3';
       context.lineWidth = 1;
@@ -363,10 +364,10 @@ class VoxelScene {
     }
     items.sort((a, b) => a.depth - b.depth);
     for (const item of items) this.polygon(item.points, item.colors ? () => this.gradient(item.points,item.colors) : null, item.stroke, item.width, item.inset);
+    this.renderHits(items.filter(item => item.screen));
     this.drawGhostIcons(available);
     this.drawPlacementParticles();
     const completing = this.drawCompletion();
-    this.renderHits(items.filter(item => item.screen));
     if (fresh || completing) this.requestRender();
     this.root.dataset.yaw = this.view.yaw.toFixed(3);
     this.root.dataset.pitch = this.view.pitch.toFixed(3);
@@ -384,15 +385,10 @@ class VoxelScene {
       if (tabbable) accessible.add(i);
       const points = screen.map(point => point.map(value => value.toFixed(2)).join(',')).join(' ');
       return `<polygon points="${points}" class="voxel-hit ${this.hint?.i === i ? 'marked' : ''}"
-        data-${ghost ? 'ghost-face' : 'base'}="${i}" data-visible="${visible}" role="${ghost ? 'presentation' : 'button'}" tabindex="${!ghost && tabbable ? 0 : -1}"
-        aria-hidden="${ghost || !tabbable}" aria-pressed="${!ghost && this.selected === i}" aria-label="选择基座方块 ${i + 1}"/>`;
+        data-${ghost ? 'cube' : 'base'}="${i}" data-visible="${visible}" role="button" tabindex="${tabbable ? 0 : -1}"
+        aria-hidden="${!tabbable}" aria-pressed="${!ghost && this.selected === i}" aria-label="${ghost ? '搭建资源方块' : '选择基座方块'} ${i + 1}"/>`;
     });
-    const ghostIcons = [...new Set(faces.filter(face => face.ghost).map(face => face.i))].map(i => {
-      const [x,y] = this.project([i%2,Math.floor(i/2)%2,Math.floor(i/4)]);
-      const points = `${x},${y-8} ${x+8},${y} ${x},${y+8} ${x-8},${y}`;
-      return `<polygon points="${points}" class="voxel-hit ghost-hit" data-cube="${i}" data-visible="true" role="button" tabindex="-1" aria-hidden="true" aria-label="搭建资源方块 ${i+1}"/>`;
-    }).join('');
-    const markup = `<svg viewBox="0 0 ${this.width} ${this.height}" role="group" aria-label="方块可见面">${polygons.join('')}${ghostIcons}</svg>`;
+    const markup = `<svg viewBox="0 0 ${this.width} ${this.height}" role="group" aria-label="方块可见面">${polygons.join('')}</svg>`;
     if (this.hitMarkup !== markup) {
       this.hitMarkup = markup;
       this.hitLayer.innerHTML = markup;
@@ -430,17 +426,14 @@ class VoxelScene {
       if (this.frameRequest) cancelAnimationFrame(this.frameRequest);
       this.frameRequest = null;
       this.inertia = null;
-      this.tapHandled = false;
-      delete this.root.dataset.dragged;
-      this.pointerSource = event.target.closest('.voxel-hit');
       this.drag = {id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, moved: false};
+      this.root.setPointerCapture(event.pointerId);
     });
     this.root.addEventListener('pointermove', event => {
       if (!this.drag || event.pointerId !== this.drag.id) return;
       const total = Math.hypot(event.clientX - this.drag.x, event.clientY - this.drag.y);
       if (total > 5 && !this.drag.moved) {
         this.drag.moved = true;
-        this.root.setPointerCapture(event.pointerId);
       }
       if (!this.drag.moved) return;
       const dx = event.clientX - this.drag.lastX;
@@ -453,54 +446,29 @@ class VoxelScene {
       this.requestRender();
       event.preventDefault();
     });
-    const finish = event => {
-      if (!this.drag || event.pointerId !== this.drag.id) return;
-      if (this.drag.moved) {
-        this.root.dataset.dragged = 'true';
-        setTimeout(() => delete this.root.dataset.dragged, 120);
-        this.startInertia();
-      } else {
-        this.inertia = null;
-        if (this.pointerSource) {
-          this.retargeting = true;
-          this.pointerSource.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
-          this.retargeting = false;
-          this.tapHandled = true;
-          setTimeout(() => this.tapHandled = false,120);
-          this.pointerSource = null;
-        }
-      }
+    const cancel = event => {
+      if (this.drag?.id !== event.pointerId) return;
       this.drag = null;
+      this.inertia = null;
     };
-    this.root.addEventListener('pointerup', finish);
-    this.root.addEventListener('pointercancel', finish);
-    this.root.addEventListener('lostpointercapture', finish);
-    this.root.addEventListener('click', event => {
-      if (this.tapHandled) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        this.tapHandled = false;
+    this.root.addEventListener('pointercancel', cancel);
+    this.root.addEventListener('lostpointercapture', cancel);
+    this.root.addEventListener('pointerup', event => {
+      if (this.drag?.id !== event.pointerId) return;
+      const {moved,x,y} = this.drag;
+      this.drag = null;
+      if (moved) {
+        this.startInertia();
         return;
       }
-      if (this.retargeting || this.root.dataset.dragged) return;
-      const source = this.pointerSource ?? event.target.closest('.voxel-hit');
-      if (!source && event.detail === 0) return;
-      let face = source ? (this.faces ?? []).find(item => item.i === Number(source.dataset.base ?? source.dataset.cube) && item.ghost === (source.dataset.cube !== undefined)) : null;
-      if (!face && event.detail > 0) {
-        const rect = this.root.getBoundingClientRect();
-        const point = [event.clientX-rect.left,event.clientY-rect.top];
-        const hits = (this.faces ?? []).filter(item => contains(item.screen,point));
-        face = hits.find(item => !item.ghost) ?? hits[0];
-      }
+      if (Math.hypot(event.clientX-x,event.clientY-y) > 5) return;
+      const rect = this.root.getBoundingClientRect();
+      const point = [event.clientX-rect.left,event.clientY-rect.top];
+      const face = this.faces?.findLast(candidate => contains(candidate.screen,point));
       if (!face) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
       const target = this.hitLayer.querySelector(`[data-${face.ghost ? 'cube' : 'base'}="${face.i}"]`);
-      this.retargeting = true;
-      target?.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:event.detail}));
-      this.retargeting = false;
-      this.pointerSource = null;
-    },true);
+      target?.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+    });
     this.hitLayer.addEventListener('keydown', event => {
       if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('[role="button"]')) {
         event.preventDefault();

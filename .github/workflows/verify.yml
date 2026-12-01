@@ -57,9 +57,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Stamp deployed revision
+        run: |
+          cp -a public deploy
+          python - <<'PYTHON'
+          from pathlib import Path
+          import json
+          import os
+          import re
+          sha = os.environ["GITHUB_SHA"]
+          output = Path("deploy")
+          (output / "version.json").write_text(json.dumps({"commit": sha}) + "\n")
+          html = output / "index.html"
+          html.write_text(html.read_text().replace("<head>", f'<head>\n<meta name="game-lab-revision" content="{sha}">', 1))
+          worker = output / "sw.js"
+          source, count = re.subn(r"(const cacheName = prefix \+ 'v\d+)';", rf"\g<1>-{sha}';", worker.read_text())
+          if count != 1:
+              raise SystemExit("Could not stamp service worker cache")
+          worker.write_text(source)
+          PYTHON
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: public/
+          path: deploy/
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

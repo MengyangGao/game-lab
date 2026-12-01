@@ -149,7 +149,7 @@ function play(refocus, announcement, displayState) {
   }
 }
 
-function update(action, refocus) {
+function update(action, refocus, pending = []) {
   const {id, game, level, history, slot, identity, random} = current;
   const state = history.at(-1) ?? level.initial;
   const animated = !data.preferences.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -158,7 +158,15 @@ function update(action, refocus) {
       current.turn = null;
       current.firing = false;
     } else {
-      if (current.turn && action?.type === 'move') current.turn.queued = {action, refocus};
+      if (current.turn && action?.type === 'move') {
+        const queue = current.turn.queue;
+        if (queue.length < 8) queue.push({action,refocus});
+        else {
+          current.turn.overflow = true;
+          const feedback = app.querySelector('.feedback');
+          if (feedback) feedback.textContent = '待播放脚步已满，这一步未记录。';
+        }
+      }
       return;
     }
   }
@@ -175,6 +183,10 @@ function update(action, refocus) {
         if (id === 'echo') app.querySelector('.scapegoat-board')?.classList.add('denied');
       }
       if (current.id === 'flood') play(refocus, '这片画格已经是所选颜色，请选择其他颜色或画格。');
+      if (pending.length) {
+        const [nextInput,...rest] = pending;
+        update(nextInput.action,nextInput.refocus,rest);
+      }
       return;
     }
     history.push(next);
@@ -192,7 +204,7 @@ function update(action, refocus) {
     if (game.engine.won(level,history.at(-1) ?? level.initial)) modelView.completedAt = globalThis.performance?.now() ?? 0;
   }
   if (phases.length) {
-    const turn = {};
+    const turn = {queue:pending};
     const session = current;
     session.turn = turn;
     const finalState = history.at(-1);
@@ -210,8 +222,9 @@ function update(action, refocus) {
         setTimeout(advance,phase.type === 'step' ? 180 : 240);
       } else {
         session.turn = null;
-        play(refocus);
-        if (turn.queued) update(turn.queued.action,turn.queued.refocus);
+        play(refocus,turn.overflow ? '待播放脚步已满，部分输入未记录。' : '');
+        const [nextInput,...rest] = turn.queue;
+        if (nextInput) update(nextInput.action,nextInput.refocus,rest);
       }
     };
     advance();
@@ -222,6 +235,8 @@ function update(action, refocus) {
   if (motionAction && !data.preferences.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     playMotion(app, level, state, history.at(-1) ?? level.initial, motionAction);
   }
+  const [nextInput,...rest] = pending;
+  if (nextInput) update(nextInput.action,nextInput.refocus,rest);
 }
 
 connectGestures(app, {
@@ -263,7 +278,9 @@ app.addEventListener('click', event => {
     }
     return;
   }
-  if (event.target.closest('.voxel-3d-stage')?.dataset.dragged) return;
+  // Physical input is committed by the scene's pointerup. Native compatibility
+  // clicks can arrive after play() has mounted a completely new scene.
+  if (event.isTrusted && event.detail > 0 && event.target.closest('.voxel-3d-stage')) return;
   if ((current.turn || current.firing) && button.dataset.move === undefined &&
       !['undo','reset'].includes(button.dataset.command)) return;
   const {cell, color, command, cube, move, piece, shift, base, rotate, direction, interact, mirror, pickMirror, collect} = button.dataset;
