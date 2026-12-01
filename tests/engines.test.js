@@ -49,10 +49,10 @@ function verify(engine, level, state, expected) {
 for (const [name, engine, bands, samples] of games) {
   test(`${name}: campaign, deterministic generation, and solution replay`, () => {
     const campaign = engine.levels();
-    assert.equal(campaign.length, 9);
+    assert.equal(campaign.length, name === 'relay' ? 12 : 9);
     assert.deepEqual(campaign, snapshot[name]);
     const layouts = new Set(campaign.map(({seed, difficulty, par, id, title, ...layout}) => JSON.stringify(layout)));
-    assert.equal(layouts.size, 9);
+    assert.equal(layouts.size, campaign.length);
     for (const level of campaign) {
       verify(engine, level, level.initial, level.par);
       if (name === 'mirror') {

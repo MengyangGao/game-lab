@@ -1,7 +1,7 @@
 import {games} from './views.js';
 import {campaign} from './campaign.js';
 import {readSave, writeSave} from './storage.js';
-import {connectGestures, playMotion, inferUndoAction} from './motion.js';
+import {beamTravelMs, beamImpactMs, connectGestures, playMotion, inferUndoAction} from './motion.js';
 import {directions, step} from './games/common.js';
 import {mountVoxel} from './voxel-3d.js';
 
@@ -118,7 +118,7 @@ function play(refocus, announcement, displayState) {
   const failed = state.failed || unsolvable || (limited && remaining <= 0 && !solved);
   const failure = unsolvable ? '当前局面已无法完成。撤销一步，或重置后重新规划。' : state.failed ? (state.p < 0 || state.shadow < 0 ? '有一方掉下了平台。撤销一步，重新规划路线。' : '你触碰了黑暗。撤销一步，错开两条轨迹后再试。') : '步数已用尽。撤销一步调整染色顺序，或重置后再试。';
   const best = Number.isInteger(data.best[slot]) ? data.best[slot] : '—';
-  const clear = solved ? `<div class="clear-overlay"><div class="clear-sigil"><i></i><b>✓</b></div><h2>${id === 'echo' ? '挑战成功！' : '挑战成功'}</h2>${id === 'echo' ? '<span>世界已被点亮，正如巨石被推上山顶。</span>' : ''}<a class="primary" href="${next}">${random ? '新的挑战' : Number(level.id) < campaign[id].length ? '下一关' : '继续挑战'}<b>→</b></a></div>` : '';
+  const clear = solved ? `<div class="clear-overlay"><div class="clear-result"><i aria-hidden="true"></i><h2>挑战成功</h2></div><a class="primary" href="${next}">${random ? '新的挑战' : Number(level.id) < campaign[id].length ? '下一关' : '继续挑战'}<b>→</b></a></div>` : '';
   app.innerHTML = `<div class="game-nav"><a href="#">${icon('levels')}返回</a></div>
   <div class="workbench ${id}" aria-busy="${Boolean(current.turn || current.firing)}">
     <section class="play-panel ${solved ? 'cleared' : failed ? 'failed' : ''}" aria-labelledby="game-title">
@@ -343,7 +343,7 @@ app.addEventListener('click', event => {
     if (!animation) return finish();
     play('[data-command="fire"]');
     playMotion(app,level,state,state,{type:'fire',success:game.engine.won(level,state)});
-    setTimeout(finish,710);
+    setTimeout(finish,beamTravelMs + beamImpactMs);
     return;
   }
   if (command === 'help') {

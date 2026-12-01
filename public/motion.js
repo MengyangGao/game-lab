@@ -2,6 +2,9 @@ import {bearing, isoPoint, VIEW_HEIGHT, VIEW_WIDTH} from './scene.js';
 import {regionDepths} from './games/flood.js';
 import {mirrorPositions, orientation} from './games/mirror.js';
 
+export const beamTravelMs = 590;
+export const beamImpactMs = 265;
+
 const ease = 'cubic-bezier(.22,.76,.28,1)';
 
 export function inferUndoAction(id, level, before, after) {
@@ -99,13 +102,21 @@ export function playMotion(root, level, before, after, action) {
       break;
     }
     case 'fire': {
-      animate('.beam-core', [{strokeDashoffset: '1'}, {strokeDashoffset: '0'}], 650);
-      animate('.beam-halo', [{opacity: 0}, {opacity: .25}], 650);
+      const beam = root.querySelector('.beam-core');
+      beam?.animate([{strokeDashoffset: '1'}, {strokeDashoffset: '0'}],
+        {duration: beamTravelMs, easing: 'linear', fill: 'backwards'});
+      animate('.beam-halo', [{opacity: 0}, {opacity: .25}], beamTravelMs);
       for (const target of root.querySelectorAll('[data-beam-hit]')) {
+        const delay = beamTravelMs * Number(target.dataset.beamHit);
         const frames = action.success
-          ? [{opacity:.3,scale:1,filter:'brightness(.7)'},{opacity:1,scale:1.18,filter:'brightness(2.4)'},{opacity:0,scale:.72,filter:'brightness(1.6)'}]
-          : [{opacity:.25,filter:'brightness(.6)'},{opacity:1,filter:'brightness(2)'},{opacity:.35,filter:'brightness(.8)'},{opacity:1,filter:'none'}];
-        target.animate(frames,{duration:action.success?220:260,delay:540*Number(target.dataset.beamHit),fill:'backwards'});
+          ? [{opacity:.3,scale:1,filter:'brightness(.7)'},{opacity:1,scale:1.12,filter:'brightness(2.4)',offset:.22},{opacity:0,scale:.8,filter:'brightness(1.6)'}]
+          : [{opacity:.45,filter:'brightness(.75)'},{opacity:1,filter:'brightness(2)'},{opacity:1,filter:'none'}];
+        target.querySelector('.lantern-shell')?.animate(frames,{duration:beamImpactMs,delay,fill:'both'});
+        for (const fleck of target.querySelectorAll('.lantern-spark')) {
+          fleck.animate([{opacity:0,transform:'translate(0, 0)'},{opacity:1,offset:.23},
+            {opacity:0,transform:`translate(${fleck.dataset.x}px, ${fleck.dataset.y}px)`}],
+          {duration:beamImpactMs,delay,fill:'both'});
+        }
       }
       break;
     }

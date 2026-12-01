@@ -88,7 +88,8 @@ export const levels = () => {
   for (const [index,tiles] of missing.entries()) {
     const level = result[index];
     const initial = level.initial.map((value,tile) => tiles.includes(tile) ? value : tile * 4);
-    result[index] = {...level,initial,par:solve(level,initial).length};
+    const artwork = index === 6 ? 3 : index === 7 ? 4 : level.art % 4;
+    result[index] = {...level,art:artwork,initial,par:solve(level,initial).length};
   }
   return result;
 };

@@ -37,10 +37,14 @@ function optical(level, state, preview, hint, selected, _, firing = false) {
   const prefix = 'optical';
   const unit = isoUnit(level.n);
   const point = ([r, c]) => sourcePoint(level.n, [r, c]);
-  const points = path.map(coord => {
-    const p = point(coord);
-    return `${p.x},${p.y - 45}`;
-  }).join(' ');
+  const projectedPath = path.map(point);
+  const distance = [0];
+  for (let i = 1; i < projectedPath.length; i++) {
+    const previous = projectedPath[i - 1];
+    const current = projectedPath[i];
+    distance.push(distance[i - 1] + Math.hypot(current.x - previous.x, current.y - previous.y));
+  }
+  const points = projectedPath.map(({x,y}) => `${x},${y - 45}`).join(' ');
   const walls = level.walls.map(i => {
     const {x, y} = isoPoint(level.n, i);
     return `<g transform="translate(${x} ${y})"><path d="M-${unit * .8} 0 0 ${unit * .43} ${unit * .8} 0 0-${unit * .43}Z" fill="#111d25" stroke="#60716d"/><path d="M-22-8 0-22 22-8 0 5Z" fill="#2f4143" stroke="#9aab9144"/></g>`;
@@ -65,15 +69,18 @@ function optical(level, state, preview, hint, selected, _, firing = false) {
     const active = energized && lit.has(i);
     const destroyed = firing === true && won && lit.has(i);
     const hit = path.findIndex(([r,c]) => r * level.n + c === i && c >= 0 && c < level.n);
-    return `<g class="wood-sensor lantern-sensor ${active ? 'lit' : ''} ${destroyed ? 'destroyed' : ''}" ${active && !destroyed ? `data-beam-hit="${Math.max(0,hit)/Math.max(1,path.length-1)}"` : ''} transform="translate(${x} ${y})">
+    const sparks = active && !preview ? [[-35,-22],[-17,-35],[12,-31],[37,-9],[27,20],[-26,18]].map(([x,y]) =>
+      `<circle class="lantern-spark" cx="0" cy="-43" r="2" fill="#d9ffba" opacity="0" data-x="${x}" data-y="${y}"/>`).join('') : '';
+    return `<g class="wood-sensor lantern-sensor ${active ? 'lit' : ''} ${destroyed ? 'destroyed' : ''}" ${active && !destroyed ? `data-beam-hit="${(distance[hit] ?? 0)/Math.max(1,distance.at(-1))}"` : ''} transform="translate(${x} ${y})">
       ${active ? `<ellipse cx="0" cy="-42" rx="58" ry="58" fill="url(#${prefix}-light)"/>` : ''}
+      ${sparks}<g class="lantern-shell">
       <ellipse cx="0" cy="1" rx="19" ry="7" fill="#050d12" opacity=".65"/>
       <path d="M-9-69Q0-82 9-69" fill="none" stroke="url(#${prefix}-brass)" stroke-width="3"/>
       <path d="M-17-61H17L21-28 13-16H-13L-21-28Z" fill="${active ? '#8ed9a7' : '#294c45'}" stroke="${active ? '#e2ffc5' : '#83a88d'}" stroke-width="2"/>
       <path d="M-19-59H19M-20-30H20M-13-16H13" stroke="url(#${prefix}-brass)" stroke-width="4"/>
       <path d="M-8-58-10-31M0-59V-29M8-58 10-31" stroke="${active ? '#e9ffd5' : '#547c68'}" stroke-width="2"/>
       <path d="M0-15V-3M-5-5 0 1 5-5" stroke="#c5a66b" stroke-width="2"/>
-    </g>`;
+    </g></g>`;
   }).join('');
   const target = Number.isInteger(level.target) ? (() => {
     const targetPoint = isoPoint(level.n, level.target);

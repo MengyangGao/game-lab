@@ -157,7 +157,7 @@ with sync_playwright() as playwright:
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(URL)
     expect(page.locator(".card")).to_have_count(7)
-    expect(page.locator(".progress-pill")).to_contain_text("0 / 63")
+    expect(page.locator(".progress-pill")).to_contain_text("0 / 66")
     no_overflow(page)
     assert page.locator(".hero-image").evaluate("(image) => image.complete && image.naturalWidth > 0")
     page.get_by_role("link", name="浏览全部玩法").click()
@@ -169,7 +169,7 @@ with sync_playwright() as playwright:
         print('Browser interaction:', game, flush=True)
         page.goto(f"{URL}#{game}/1")
         expect(page.locator(".level-grid a[aria-current]")).to_have_attribute("href", f"#{game}/1")
-        expect(page.locator(".level-grid a")).to_have_count(9)
+        expect(page.locator(".level-grid a")).to_have_count(12 if game == "relay" else 9)
         expect(page.locator(".stats")).to_contain_text("0 步")
         screenshots(page, f"desktop-{game}", page.locator(".workbench"))
         if game == "mirror":
@@ -313,7 +313,7 @@ with sync_playwright() as playwright:
         for game in FULL_GAMES:
             for level, actions in enumerate(plans[game], 1):
                 solve_by_controls(page, game, level, actions)
-            print("Desktop controls:", game, "9/9", flush=True)
+            print("Desktop controls:", game, f"{len(plans[game])}/{len(plans[game])}", flush=True)
     desktop.close()
 
     mobile = browser.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=browser_type != "firefox")
@@ -406,7 +406,7 @@ with sync_playwright() as playwright:
         for game in FULL_GAMES:
             for level, actions in enumerate(plans[game], 1):
                 solve_by_controls(phone, game, level, actions, cdp)
-            print("Touch controls:", game, "9/9", flush=True)
+            print("Touch controls:", game, f"{len(plans[game])}/{len(plans[game])}", flush=True)
     mobile.close()
     browser.close()
     print("PASS desktop/touch, drag, paint, movement, model rotation, seven games, saving, layout, and offline restart")

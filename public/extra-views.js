@@ -225,7 +225,7 @@ function jigsawPath(level, tile) {
 }
 
 function jigsawAsset(level) {
-  return ['./assets/dream-jigsaw.svg','./assets/dream-atrium.svg','./assets/dream-library.svg','./assets/dream-stage.svg'][level.art % 4];
+  return ['./assets/dream-jigsaw.svg','./assets/dream-atrium.svg','./assets/dream-library.svg','./assets/dream-stage.svg','./assets/dream-observatory.svg'][level.art < 5 ? level.art : level.art % 4];
 }
 
 function jigsawArt(level, tile, turns = 0) {

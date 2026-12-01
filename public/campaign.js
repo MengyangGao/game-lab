@@ -47,13 +47,13 @@ export const campaign = {
   mosaic: [
     {"n":2,"art":1,"initial":[0,20,8,16],"seed":17,"difficulty":0,"par":2,"title":"初入梦境","id":"1"},
     {"n":2,"art":2,"initial":[20,4,30,12],"seed":81,"difficulty":0,"par":4,"title":"折纸飞鸟","id":"2"},
-    {"n":2,"art":4,"initial":[0,28,8,12],"seed":819,"difficulty":0,"par":1,"title":"夜色回廊","id":"3"},
+    {"n":2,"art":0,"initial":[0,28,8,12],"seed":819,"difficulty":0,"par":1,"title":"夜色回廊","id":"3"},
     {"n":3,"art":1,"initial":[67,4,8,69,16,20,24,40,32],"seed":27,"difficulty":1,"par":7,"title":"大厅回声","id":"4"},
     {"n":3,"art":2,"initial":[0,4,64,12,16,43,24,28,60],"seed":82,"difficulty":1,"par":4,"title":"书页之间","id":"5"},
-    {"n":3,"art":4,"initial":[0,47,8,12,48,20,71,28,32],"seed":820,"difficulty":1,"par":5,"title":"阶梯与星光","id":"6"},
-    {"n":3,"art":2,"initial":[53,4,68,12,16,41,24,28,65],"seed":37,"difficulty":2,"par":13,"title":"梦中剧场","id":"7"},
-    {"n":3,"art":2,"initial":[0,60,8,42,16,20,69,36,32],"seed":83,"difficulty":2,"par":9,"title":"月相回廊","id":"8"},
-    {"n":3,"art":4,"initial":[38,4,8,12,49,20,24,54,60],"seed":821,"difficulty":2,"par":11,"title":"梦醒时分","id":"9"}
+    {"n":3,"art":0,"initial":[0,47,8,12,48,20,71,28,32],"seed":820,"difficulty":1,"par":5,"title":"阶梯与星光","id":"6"},
+    {"n":3,"art":3,"initial":[53,4,68,12,16,41,24,28,65],"seed":37,"difficulty":2,"par":13,"title":"梦中剧场","id":"7"},
+    {"n":3,"art":4,"initial":[0,60,8,42,16,20,69,36,32],"seed":83,"difficulty":2,"par":9,"title":"月相回廊","id":"8"},
+    {"n":3,"art":0,"initial":[38,4,8,12,49,20,24,54,60],"seed":821,"difficulty":2,"par":11,"title":"梦醒时分","id":"9"}
   ],
   echo: [
     {"n":6,"rows":2,"walls":[10,9,8,7],"ladders":[5,11],"delay":3,"exit":6,"buttons":[{"i":3,"color":"yellow"}],"panels":[{"cells":[0],"color":"yellow","activeWhen":"unpressed"}],"initial":{"p":5,"shadow":5,"queue":[],"cursor":0,"failed":false},"seed":18,"difficulty":0,"par":5,"title":"圣火之路","id":"1"},
@@ -75,6 +75,9 @@ export const campaign = {
     {"n":4,"initial":39493,"seed":721,"difficulty":1,"par":4,"title":"静默回路","id":"6"},
     {"n":4,"initial":28158,"seed":15,"difficulty":2,"par":6,"title":"逆向推演","id":"7"},
     {"n":4,"initial":44290,"seed":103,"difficulty":2,"par":6,"title":"交错脉冲","id":"8"},
-    {"n":4,"initial":46290,"seed":917,"difficulty":2,"par":6,"title":"长夜","id":"9"}
+    {"n":4,"initial":46290,"seed":917,"difficulty":2,"par":6,"title":"长夜","id":"9"},
+    {"n":5,"initial":17043521,"difficulty":2,"par":5,"title":"五行微光","id":"10"},
+    {"n":5,"initial":33222335,"difficulty":2,"par":8,"title":"交叉回路","id":"11"},
+    {"n":5,"initial":7744284,"difficulty":2,"par":7,"title":"余火","id":"12"}
   ]
 };
